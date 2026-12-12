@@ -113,7 +113,8 @@ for name, (symbol, query) in ASSETS.items():
                 if len(after):
                     move = (float(after.iloc[0]) / x["price"] - 1) * 100
                     band = 0.3 * x["days"] ** 0.5
-                    x["hit"] = x["view"] == ("up" if move > band else "down" if move < -band else "flat")
+                    x["actual"] = "up" if move > band else "down" if move < -band else "flat"
+                    x["hit"] = x["view"] == x["actual"]
     except Exception as e:
         print(name, "failed:", e)
     time.sleep(10)  # stay within free rate limits
@@ -124,5 +125,12 @@ out["record"] = {}
 for h in HORIZONS:
     done = [x["hit"] for x in history if x["horizon"] == h and "hit" in x]
     out["record"][h] = {"total": len(done), "right": sum(done)}
+out["score"] = {}
+for name in ASSETS:
+    out["score"][name] = {}
+    for h in HORIZONS:
+        done = [x for x in history if x["name"] == name and x["horizon"] == h and "actual" in x]
+        out["score"][name][h] = {"total": len(done), "right": sum(x["hit"] for x in done),
+                                 "up": sum(x["actual"] == "up" for x in done)}
 json.dump(out, open("data.json", "w"))
 json.dump(history, open("history.json", "w"))

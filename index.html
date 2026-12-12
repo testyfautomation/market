@@ -8,7 +8,7 @@
 header{background:var(--head);color:#fff;padding:20px 16px 0}header>div,main{max-width:1000px;margin:auto}h1{margin:0;font-size:1.5rem}
 nav button{font:600 1.05rem system-ui;background:none;border:0;border-bottom:4px solid transparent;color:#fff;padding:12px 20px;cursor:pointer}
 nav button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
-main{padding:12px 16px 40px}select{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:0 8px 8px 0}
+main{padding:12px 16px 40px}input[hidden],select[hidden]{display:none}select,input{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:0 8px 8px 0}
 article,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;min-width:0}
 .grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}.grid>*{margin:0}
 .big{font-size:2rem;font-weight:700;margin:0;font-variant-numeric:tabular-nums}
@@ -17,9 +17,10 @@ svg{display:block;width:100%;height:auto;font:11px system-ui;fill:var(--mute)}
 </style></head><body>
 <header><div><h1>Gold, stocks and market outlook</h1>
 <small style="color:#cdd4ee">Educational experiment. Not investment advice, not SEBI registered.</small>
-<nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button></nav></div></header>
-<main><p><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
-<select id="trend" aria-label="Trend"><option value="up">Uptrend stocks</option><option value="down">Downtrend stocks</option><option value="all">All stocks</option></select></p>
+<nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button><button>Scorecard</button></nav></div></header>
+<main><div id="summary" class="grid"></div><p><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
+<select id="trend" aria-label="Trend"><option value="up">Uptrend stocks</option><option value="down">Downtrend stocks</option><option value="all">All stocks</option></select>
+<input id="find" type="search" placeholder="Search stock, e.g. TCS" aria-label="Search stock"></p>
 <div id="view">Loading…</div></main>
 <script>
 const DAYS={"1 day":1,"7 days":5,"1 month":21,"3 months":63,"1 year":252};
@@ -65,22 +66,41 @@ function stockView(h){
   if(!stocks)return "Stock data is not ready. Run the workflow from the Actions tab.";
   const x=stocks.horizons[h];
   if(!x.rows)return "Run the workflow once to load the new stock data.";
-  const t=trend.value,rows=x.rows.filter(r=>t==="all"||(t==="up"?r.move>0:r.move<0));
+  const q=find.value.trim().toUpperCase(),t=q?"all":trend.value,rows=x.rows.filter(r=>r.name.includes(q)&&(t==="all"||(t==="up"?r.move>0:r.move<0)));
   if(t==="down")rows.reverse();
   return `<p><b>${rows.length} stocks.</b> Indicator: ${x.indicator}. Right ${x.accuracy}% of the time on test data; guessing "up" every time was right ${x.always_up}%.</p><div class="grid">`+
   rows.map(r=>{const at=m=>r.price*(1+m/100);return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`}).join("")+`</div>`;
 }
+function summaryView(h){
+  if(!data)return "";
+  const views=data.assets.map(a=>a.outlook[h].view),up=views.filter(v=>v==="up").length,down=views.filter(v=>v==="down").length;
+  const card=(t,v,n)=>`<div class="card"><small>${t}</small><p class="big">${v}</p>${n}</div>`;
+  const move=a=>`<span class="${a.day_pct<0?"down":"up"}">${a.day_pct<0?"▼":"▲"} ${Math.abs(a.day_pct)}%</span>`;
+  const gold=data.assets.find(a=>a.price22),nifty=data.assets.find(a=>a.name==="Nifty 50");
+  return (gold?card("Gold 24K, 1 gram","₹"+num(gold.price/10),move(gold)):"")+
+    (nifty?card("Nifty 50",num(nifty.price),move(nifty)):"")+
+    card(`Mood for ${h}`,up>down?"Positive":down>up?"Negative":"Mixed",`${up} up, ${down} down, ${views.length-up-down} flat`);
+}
+function scoreView(h){
+  if(!data.score)return "Run the workflow once to start the scorecard.";
+  const pct=(n,t)=>Math.round(n/t*100)+"%";
+  return `<article><h2>How often calls were right: ${h}</h2><table style="width:100%;text-align:left"><tr><th>Name</th><th>Checked</th><th>Our calls</th><th>Always "up"</th></tr>`+
+   Object.entries(data.score).map(([n,s])=>{const r=s[h];return `<tr><td>${esc(n)}</td><td>${r.total}</td><td>${r.total?pct(r.right,r.total):"waiting"}</td><td>${r.total?pct(r.up,r.total):"waiting"}</td></tr>`}).join("")+
+   `</table><p><small>A call is checked once its period has passed. Fewer than about 30 checks tells you very little.</small></p></article>`;
+}
 function show(){
   const h=period.value;
   [...nav.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===tab));
-  trend.hidden=tab!=="Stocks";
+  trend.hidden=find.hidden=tab!=="Stocks";
+  summary.innerHTML=summaryView(h);
   if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
+  else if(tab==="Scorecard")view.innerHTML=scoreView(h);
   else view.innerHTML=`<small>Updated ${new Date(data.updated).toLocaleString("en-IN")}. Dashed line is an estimate, not the path the price will take.</small>`+
     data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("");
 }
 [...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;show()});
-period.onchange=trend.onchange=show;
+period.onchange=trend.onchange=find.oninput=show;
 const load=f=>fetch(f,{cache:"no-store"}).then(r=>r.json()).catch(()=>null);
 Promise.all([load("data.json"),load("screener.json")]).then(([d,s])=>{data=d;stocks=s;show()});
 </script></body></html>
