@@ -1,0 +1,31 @@
+name: update
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "0 11 * * 1-5"   # 4:30 pm IST, Mon-Fri
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    environment: github-pages
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: pip install requests feedparser yfinance
+      - run: python update.py
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: |
+          git config user.name bot
+          git config user.email bot@users.noreply.github.com
+          git add data.json history.json
+          git commit -m "daily update" || echo "no change"
+          git push
+          mkdir site && cp index.html data.json site/
+      - uses: actions/upload-pages-artifact@v3
+        with: { path: site }
+      - uses: actions/deploy-pages@v4
