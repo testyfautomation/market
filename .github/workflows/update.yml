@@ -20,13 +20,16 @@ jobs:
       - run: python update.py
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+      - run: python screener.py
+        continue-on-error: true
       - run: |
           git config user.name bot
           git config user.email bot@users.noreply.github.com
           git add data.json history.json
           git commit -m "daily update" || echo "no change"
           git push
-          mkdir site && cp index.html data.json site/
+          mkdir site && cp index.html data.json stocks.html site/
+          cp screener.json site/ || true
       - uses: actions/upload-pages-artifact@v5
         with: { path: site }
       - uses: actions/deploy-pages@v5
