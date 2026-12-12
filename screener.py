@@ -1,0 +1,72 @@
+import json, datetime as dt
+import yfinance as yf, pandas as pd
+
+STOCKS = """ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL
+BHARTIARTL CIPLA COALINDIA DRREDDY EICHERMOT ETERNAL GRASIM HCLTECH HDFCBANK HDFCLIFE HINDALCO
+HINDUNILVR ICICIBANK ITC INFY INDIGO JSWSTEEL JIOFIN KOTAKBANK LT M&M MARUTI MAXHEALTH NTPC NESTLEIND
+ONGC POWERGRID RELIANCE SBILIFE SHRIRAMFIN SBIN SUNPHARMA TCS TATACONSUM TMPV TATASTEEL TECHM TITAN
+TRENT ULTRACEMCO WIPRO""".split()
+HORIZONS = {"1 day": 1, "7 days": 5, "1 month": 21, "3 months": 63, "1 year": 252}
+
+def signals(c):  # True means the indicator says "up"
+    avg = lambda n: c.rolling(n).mean()
+    d = c.diff()
+    gain = d.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
+    loss = (-d.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
+    macd = c.ewm(span=12, adjust=False).mean() - c.ewm(span=26, adjust=False).mean()
+    return pd.DataFrame({
+        "20/50 day average": avg(20) > avg(50),
+        "50/200 day average": avg(50) > avg(200),
+        "RSI reversal (below 50)": 100 - 100 / (1 + gain / loss) < 50,
+        "Bollinger reversal (below middle)": c < avg(20),
+        "MACD": macd > macd.ewm(span=9, adjust=False).mean(),
+        "6 month momentum": c > c.shift(126),
+        "12 month momentum": c > c.shift(252),
+    }).iloc[252:]
+
+data = {}
+for s in STOCKS:
+    try:
+        c = yf.Ticker(s + ".NS").history(period="10y")["Close"].dropna()
+        c.index = c.index.date
+        if len(c) > 600:  # skip stocks with too little history
+            data[s] = (c, signals(c))
+    except Exception as e:
+        print(s, "failed:", e)
+if len(data) < 20:
+    raise SystemExit("Too few stocks downloaded")
+
+days = sorted(set().union(*[set(c.index) for c, _ in data.values()]))
+split = days[int(len(days) * 0.7)]  # choose on older data, test on newer data
+out = {"updated": str(dt.date.today()), "split": str(split), "horizons": {}}
+
+for label, n in HORIZONS.items():
+    frames = []
+    for c, sig in data.values():
+        f = sig.copy()
+        f["fwd"] = (c.shift(-n) / c - 1).reindex(f.index)
+        f["end"] = pd.Series(c.index, index=c.index).shift(-n).reindex(f.index)
+        frames.append(f.dropna())
+    pool = pd.concat(frames)
+    train, test = pool[pool["end"] < split], pool[pool.index >= split]
+    names = [k for k in pool.columns if k not in ("fwd", "end")]
+    accuracy = lambda f, k: float((f[k].astype(bool) == (f["fwd"] > 0)).mean() * 100)
+    best = max(names, key=lambda k: accuracy(train, k))
+    rows = []
+    for s, (c, sig) in data.items():
+        now = bool(sig[best].iloc[-1])
+        fwd = c.shift(-n) / c - 1
+        past = fwd.reindex(sig.index)[sig[best] == now].dropna()
+        if len(past) < 100:
+            continue
+        rows.append({"name": s, "price": round(float(c.iloc[-1]), 2),
+                     "move": round(float(past.mean() * 100), 2),
+                     "rose": round(float((past > 0).mean() * 100)),
+                     "chart": [round(float(x), 1) for x in c.tail(250).iloc[::5]]})
+    rows.sort(key=lambda r: r["move"], reverse=True)
+    out["horizons"][label] = {
+        "indicator": best, "accuracy": round(accuracy(test, best), 1),
+        "always_up": round(float((test["fwd"] > 0).mean() * 100), 1),
+        "top": rows[:10], "bottom": rows[10:][::-1][:10]}
+
+json.dump(out, open("screener.json", "w"))

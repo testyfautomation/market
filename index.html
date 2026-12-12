@@ -2,23 +2,50 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Market outlook: gold and India</title>
 <style>
-:root{color-scheme:light dark;--bg:#f3f6f5;--card:#fff;--ink:#14231f;--line:#cfdad6;--up:#08775a;--down:#b3283e;--flat:#73681c}
-@media(prefers-color-scheme:dark){:root{--bg:#101c19;--card:#182824;--ink:#e6efec;--line:#30453f;--up:#4fd1a5;--down:#ff8295;--flat:#d9c85c}}
-body{margin:0 auto;max-width:900px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
-article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0;overflow-x:auto}
-table{border-collapse:collapse;width:100%}td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:top}
+:root{color-scheme:light dark;--bg:#f3f6f5;--card:#fff;--ink:#14231f;--line:#cfdad6;--up:#08775a;--down:#b3283e;--flat:#73681c;--a:#2563c9;--b:#b45f06}
+@media(prefers-color-scheme:dark){:root{--bg:#101c19;--card:#182824;--ink:#e6efec;--line:#30453f;--up:#4fd1a5;--down:#ff8295;--flat:#d9c85c;--a:#7db0ff;--b:#ffb45c}}
+body{margin:0 auto;max-width:980px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+article,figure{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:16px 0;min-width:0}
+figure{margin:0}.big{font-size:2.2rem;font-weight:700;margin:4px 0}.charts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
+svg{width:100%;height:auto;font:11px system-ui;fill:var(--ink)}.scroll{overflow-x:auto}
+table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
 .up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--flat)}a{color:inherit}
 </style></head><body>
 <h1>Gold and India market outlook</h1>
-<p><strong>Educational AI experiment. Not investment advice, and not SEBI registered.</strong> Views can be wrong. F&amp;O can lose money fast.</p>
+<p><strong>Educational AI experiment. Not investment advice, and not SEBI registered.</strong> Predictions are estimates and can be wrong.</p>
 <p id="info">Loading…</p><main id="list"></main>
 <script>
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const money=n=>"₹"+Math.round(n).toLocaleString("en-IN");
+function chart(title,signal,lines,guides=[]){
+  const all=lines.flatMap(l=>l[1]).concat(guides),lo=Math.min(...all),hi=Math.max(...all);
+  const y=v=>150-(v-lo)/(hi-lo||1)*140;
+  return `<figure><b>${title}</b><br>${signal}<svg viewBox="0 0 320 160">`+
+   guides.map(g=>`<line x1="0" x2="270" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)" stroke-dasharray="4"/><text x="275" y="${y(g)+4}">${g}</text>`).join("")+
+   (guides.length?"":`<text x="275" y="14">${Math.round(hi)}</text><text x="275" y="152">${Math.round(lo)}</text>`)+
+   lines.map(([n,d,c])=>`<polyline fill="none" stroke="${c}" stroke-width="1.6" points="${d.map((v,i)=>i*270/(d.length-1)+","+y(v)).join(" ")}"/>`).join("")+
+   `</svg><small>${lines.map(l=>`<span style="color:${l[2]}">■</span> ${l[0]}`).join(" &nbsp; ")}</small></figure>`;
+}
+function charts(s){
+  const L=k=>s[k][s[k].length-1],p=["Price",s.price,"var(--ink)"],r=L("rsi");
+  return chart("Moving averages (20 and 50 day)",L("sma20")>L("sma50")?"Uptrend: 20-day is above 50-day":"Downtrend: 20-day is below 50-day",
+     [p,["20-day",s.sma20,"var(--a)"],["50-day",s.sma50,"var(--b)"]])+
+   chart("Bollinger bands",L("price")>L("upper")?"Above the upper band: stretched high":L("price")<L("lower")?"Below the lower band: stretched low":"Inside the normal band",
+     [p,["Upper",s.upper,"var(--a)"],["Lower",s.lower,"var(--b)"]])+
+   chart("RSI (14 day)",`${Math.round(r)}: ${r>70?"overbought":r<30?"oversold":"neutral"}`,[["RSI",s.rsi,"var(--a)"]],[30,70])+
+   chart("MACD",L("macd")>L("signal")?"Momentum is positive":"Momentum is negative",[["MACD",s.macd,"var(--a)"],["Signal",s.signal,"var(--b)"]]);
+}
 fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
   const rec=Object.entries(d.record).map(([h,r])=>`${h}: ${r.total?r.right+"/"+r.total:"not scored yet"}`).join(", ");
-  info.textContent=`Updated ${new Date(d.updated).toLocaleString("en-IN")}. Track record (${rec}).`;
-  list.innerHTML=d.assets.map(a=>`<article><h2>${esc(a.name)}: ${esc(a.price)}</h2><p>${esc(a.summary)}</p><table>`+
-    Object.entries(a.outlook).map(([h,o])=>`<tr><td>${esc(h)}</td><td class="${esc(o.view)}"><b>${esc(o.view)}</b> ${esc(o.confidence)}%</td><td>${esc(o.reason)}</td></tr>`).join("")+
-    `</table><details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`).join("");
-}).catch(()=>info.textContent="No data yet. Run the workflow once from the Actions tab.");
+  info.textContent=`Updated ${new Date(d.updated).toLocaleString("en-IN")}. Correct calls so far: ${rec}.`;
+  list.innerHTML=d.assets.map(a=>`<article><h2>${esc(a.name)}</h2>
+   <p class="big">${a.price22?"24K ":""}${a.name.includes("Nifty")?Math.round(a.price).toLocaleString("en-IN"):money(a.price)}</p>
+   ${a.price22?`<p class="big">22K ${money(a.price22)}</p><p><small>Estimate from international price, with import duty and GST. Jeweller rates differ; making charges not included.</small></p>`:""}
+   <p class="${a.day_pct<0?"down":"up"}">${a.day_pct<0?"▼":"▲"} ${Math.abs(a.day_pct)}% on ${esc(a.as_of)}</p><p>${esc(a.summary)}</p>
+   <div class="scroll"><table><tr><th>Period</th><th>Prediction${a.price22?" (24K)":""}</th><th>Usual range</th><th>Why</th></tr>`+
+   Object.entries(a.outlook).map(([h,o])=>{const n=a.name.includes("Nifty")?v=>Math.round(v).toLocaleString("en-IN"):money;
+    return `<tr><td>${esc(h)}</td><td class="${esc(o.view)}"><b>${o.view==="up"?"▲ Up "+n(o.change):o.view==="down"?"▼ Down "+n(-o.change):"Flat"}</b> (${o.move_pct}%)<br>to ${n(o.target)}<br><small>confidence ${esc(o.confidence)}%</small></td><td>${n(o.low)} to ${n(o.high)}</td><td>${esc(o.reason)}</td></tr>`}).join("")+
+   `</table></div><h3>Indicators, last 90 trading days</h3><div class="charts">${charts(a.series)}</div>
+   <details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`).join("");
+}).catch(()=>info.textContent="New data is not ready. Run the workflow from the Actions tab.");
 </script></body></html>
