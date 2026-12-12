@@ -1,0 +1,24 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Market outlook: gold and India</title>
+<style>
+:root{color-scheme:light dark;--bg:#f3f6f5;--card:#fff;--ink:#14231f;--line:#cfdad6;--up:#08775a;--down:#b3283e;--flat:#73681c}
+@media(prefers-color-scheme:dark){:root{--bg:#101c19;--card:#182824;--ink:#e6efec;--line:#30453f;--up:#4fd1a5;--down:#ff8295;--flat:#d9c85c}}
+body{margin:0 auto;max-width:900px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.6 system-ui,sans-serif}
+article{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:16px;margin:16px 0;overflow-x:auto}
+table{border-collapse:collapse;width:100%}td{border-top:1px solid var(--line);padding:8px 6px;vertical-align:top}
+.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--flat)}a{color:inherit}
+</style></head><body>
+<h1>Gold and India market outlook</h1>
+<p><strong>Educational AI experiment. Not investment advice, and not SEBI registered.</strong> Views can be wrong. F&amp;O can lose money fast.</p>
+<p id="info">Loading…</p><main id="list"></main>
+<script>
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
+  const rec=Object.entries(d.record).map(([h,r])=>`${h}: ${r.total?r.right+"/"+r.total:"not scored yet"}`).join(", ");
+  info.textContent=`Updated ${new Date(d.updated).toLocaleString("en-IN")}. Track record (${rec}).`;
+  list.innerHTML=d.assets.map(a=>`<article><h2>${esc(a.name)}: ${esc(a.price)}</h2><p>${esc(a.summary)}</p><table>`+
+    Object.entries(a.outlook).map(([h,o])=>`<tr><td>${esc(h)}</td><td class="${esc(o.view)}"><b>${esc(o.view)}</b> ${esc(o.confidence)}%</td><td>${esc(o.reason)}</td></tr>`).join("")+
+    `</table><details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`).join("");
+}).catch(()=>info.textContent="No data yet. Run the workflow once from the Actions tab.");
+</script></body></html>
