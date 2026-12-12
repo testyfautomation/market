@@ -62,11 +62,13 @@ for label, n in HORIZONS.items():
         rows.append({"name": s, "price": round(float(c.iloc[-1]), 2),
                      "move": round(float(past.mean() * 100), 2),
                      "rose": round(float((past > 0).mean() * 100)),
+                     "low": round(float(past.quantile(.2) * 100), 2),
+                     "high": round(float(past.quantile(.8) * 100), 2),
                      "chart": [round(float(x), 1) for x in c.tail(250).iloc[::5]]})
     rows.sort(key=lambda r: r["move"], reverse=True)
     out["horizons"][label] = {
         "indicator": best, "accuracy": round(accuracy(test, best), 1),
         "always_up": round(float((test["fwd"] > 0).mean() * 100), 1),
-        "top": rows[:10], "bottom": rows[10:][::-1][:10]}
+        "rows": rows, "top": rows[:10], "bottom": rows[10:][::-1][:10]}
 
 json.dump(out, open("screener.json", "w"))

@@ -1,51 +1,86 @@
 <!doctype html><html lang="en"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Market outlook: gold and India</title>
+<title>Gold, stocks and market outlook</title>
 <style>
-:root{color-scheme:light dark;--bg:#f3f6f5;--card:#fff;--ink:#14231f;--line:#cfdad6;--up:#08775a;--down:#b3283e;--flat:#73681c;--a:#2563c9;--b:#b45f06}
-@media(prefers-color-scheme:dark){:root{--bg:#101c19;--card:#182824;--ink:#e6efec;--line:#30453f;--up:#4fd1a5;--down:#ff8295;--flat:#d9c85c;--a:#7db0ff;--b:#ffb45c}}
-body{margin:0 auto;max-width:980px;padding:16px;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
-article,figure{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:14px;margin:16px 0;min-width:0}
-figure{margin:0}.big{font-size:2.2rem;font-weight:700;margin:4px 0}.charts{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(300px,1fr))}
-svg{width:100%;height:auto;font:11px system-ui;fill:var(--ink)}.scroll{overflow-x:auto}
-table{border-collapse:collapse;width:100%}td,th{border-top:1px solid var(--line);padding:8px 6px;text-align:left;vertical-align:top}
-.up{color:var(--up)}.down{color:var(--down)}.flat{color:var(--flat)}a{color:inherit}
+:root{color-scheme:light dark;--bg:#eef1f6;--card:#fff;--ink:#141c33;--mute:#56607a;--line:#d5dbe7;--head:#17224a;--gold:#f0c04a;--up:#087a55;--down:#c0293f;--a:#2f62d9;--b:#b46209}
+@media(prefers-color-scheme:dark){:root{--bg:#0e1326;--card:#182040;--ink:#e8ebf5;--mute:#a4adc8;--line:#303a64;--head:#1c2856;--up:#4fd6a4;--down:#ff8597;--a:#86a9ff;--b:#ffb45c}}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+header{background:var(--head);color:#fff;padding:20px 16px 0}header>div,main{max-width:1000px;margin:auto}h1{margin:0;font-size:1.5rem}
+nav button{font:600 1.05rem system-ui;background:none;border:0;border-bottom:4px solid transparent;color:#fff;padding:12px 20px;cursor:pointer}
+nav button[aria-pressed=true]{border-color:var(--gold);color:var(--gold)}
+main{padding:12px 16px 40px}select{font:inherit;padding:8px 12px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--ink);margin:0 8px 8px 0}
+article,.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;margin:12px 0;min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(290px,1fr))}.grid>*{margin:0}
+.big{font-size:2rem;font-weight:700;margin:0;font-variant-numeric:tabular-nums}
+svg{display:block;width:100%;height:auto;font:11px system-ui;fill:var(--mute)}
+.up{color:var(--up)}.down{color:var(--down)}small{color:var(--mute)}a{color:inherit}h2{margin:4px 0}
 </style></head><body>
-<h1>Gold and India market outlook</h1>
-<p><strong>Educational AI experiment. Not investment advice, and not SEBI registered.</strong> Predictions are estimates and can be wrong.</p>
-<p id="info">Loading…</p><main id="list"></main>
+<header><div><h1>Gold, stocks and market outlook</h1>
+<small style="color:#cdd4ee">Educational experiment. Not investment advice, not SEBI registered.</small>
+<nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button></nav></div></header>
+<main><p><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
+<select id="trend" aria-label="Trend"><option value="up">Uptrend stocks</option><option value="down">Downtrend stocks</option><option value="all">All stocks</option></select></p>
+<div id="view">Loading…</div></main>
 <script>
+const DAYS={"1 day":1,"7 days":5,"1 month":21,"3 months":63,"1 year":252};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
-const money=n=>"₹"+Math.round(n).toLocaleString("en-IN");
-function chart(title,signal,lines,guides=[]){
-  const all=lines.flatMap(l=>l[1]).concat(guides),lo=Math.min(...all),hi=Math.max(...all);
-  const y=v=>150-(v-lo)/(hi-lo||1)*140;
-  return `<figure><b>${title}</b><br>${signal}<svg viewBox="0 0 320 160">`+
-   guides.map(g=>`<line x1="0" x2="270" y1="${y(g)}" y2="${y(g)}" stroke="var(--line)" stroke-dasharray="4"/><text x="275" y="${y(g)+4}">${g}</text>`).join("")+
-   (guides.length?"":`<text x="275" y="14">${Math.round(hi)}</text><text x="275" y="152">${Math.round(lo)}</text>`)+
-   lines.map(([n,d,c])=>`<polyline fill="none" stroke="${c}" stroke-width="1.6" points="${d.map((v,i)=>i*270/(d.length-1)+","+y(v)).join(" ")}"/>`).join("")+
-   `</svg><small>${lines.map(l=>`<span style="color:${l[2]}">■</span> ${l[0]}`).join(" &nbsp; ")}</small></figure>`;
+const num=v=>Math.round(v).toLocaleString("en-IN");
+let tab="Gold",data,stocks;
+// past prices as a solid line, then the estimate (dashed) inside its shaded range
+function forecast(past,pastDays,n,target,low,high){
+  const now=past[past.length-1],all=[...past,target,low,high],min=Math.min(...all),max=Math.max(...all);
+  const x=d=>d/(pastDays+n)*310,y=v=>130-(v-min)/(max-min||1)*120;
+  const steps=[...Array(11).keys()].map(i=>i/10);
+  const edge=v=>steps.map(t=>x(pastDays+n*t)+","+y(now+(v-now)*Math.sqrt(t)));
+  const col=target<now?"var(--down)":"var(--up)";
+  return `<svg viewBox="0 0 360 145" role="img" aria-label="Past price and estimate">
+  <polygon points="${[...edge(high),...edge(low).reverse()].join(" ")}" fill="${col}" opacity=".15"/>
+  <polyline fill="none" stroke="var(--a)" stroke-width="2" points="${past.map((v,i)=>x(i*pastDays/(past.length-1))+","+y(v)).join(" ")}"/>
+  <line x1="${x(pastDays)}" y1="${y(now)}" x2="310" y2="${y(target)}" stroke="${col}" stroke-width="2.5" stroke-dasharray="5 3"/>
+  <text x="314" y="${y(target)+4}">${num(target)}</text><text x="${x(pastDays)}" y="143" text-anchor="middle">today</text></svg>`;
 }
-function charts(s){
-  const L=k=>s[k][s[k].length-1],p=["Price",s.price,"var(--ink)"],r=L("rsi");
-  return chart("Moving averages (20 and 50 day)",L("sma20")>L("sma50")?"Uptrend: 20-day is above 50-day":"Downtrend: 20-day is below 50-day",
-     [p,["20-day",s.sma20,"var(--a)"],["50-day",s.sma50,"var(--b)"]])+
-   chart("Bollinger bands",L("price")>L("upper")?"Above the upper band: stretched high":L("price")<L("lower")?"Below the lower band: stretched low":"Inside the normal band",
-     [p,["Upper",s.upper,"var(--a)"],["Lower",s.lower,"var(--b)"]])+
-   chart("RSI (14 day)",`${Math.round(r)}: ${r>70?"overbought":r<30?"oversold":"neutral"}`,[["RSI",s.rsi,"var(--a)"]],[30,70])+
-   chart("MACD",L("macd")>L("signal")?"Momentum is positive":"Momentum is negative",[["MACD",s.macd,"var(--a)"],["Signal",s.signal,"var(--b)"]]);
+function line(title,note,sets){
+  const all=sets.flatMap(s=>s[0]),min=Math.min(...all),max=Math.max(...all);
+  return `<div class="card"><b>${title}</b><br><small>${note}</small><svg viewBox="0 0 300 100">${sets.map(([d,c])=>`<polyline fill="none" stroke="${c}" stroke-width="1.5" points="${d.map((v,i)=>i*300/(d.length-1)+","+(95-(v-min)/(max-min||1)*90)).join(" ")}"/>`).join("")}</svg></div>`;
 }
-fetch("data.json",{cache:"no-store"}).then(r=>r.json()).then(d=>{
-  const rec=Object.entries(d.record).map(([h,r])=>`${h}: ${r.total?r.right+"/"+r.total:"not scored yet"}`).join(", ");
-  info.textContent=`Updated ${new Date(d.updated).toLocaleString("en-IN")}. Correct calls so far: ${rec}.`;
-  list.innerHTML=d.assets.map(a=>`<article><h2>${esc(a.name)}</h2>
-   <p class="big">${a.price22?"24K ":""}${a.name.includes("Nifty")?Math.round(a.price).toLocaleString("en-IN"):money(a.price)}</p>
-   ${a.price22?`<p class="big">22K ${money(a.price22)}</p><p><small>Estimate from international price, with import duty and GST. Jeweller rates differ; making charges not included.</small></p>`:""}
-   <p class="${a.day_pct<0?"down":"up"}">${a.day_pct<0?"▼":"▲"} ${Math.abs(a.day_pct)}% on ${esc(a.as_of)}</p><p>${esc(a.summary)}</p>
-   <div class="scroll"><table><tr><th>Period</th><th>Prediction${a.price22?" (24K)":""}</th><th>Usual range</th><th>Why</th></tr>`+
-   Object.entries(a.outlook).map(([h,o])=>{const n=a.name.includes("Nifty")?v=>Math.round(v).toLocaleString("en-IN"):money;
-    return `<tr><td>${esc(h)}</td><td class="${esc(o.view)}"><b>${o.view==="up"?"▲ Up "+n(o.change):o.view==="down"?"▼ Down "+n(-o.change):"Flat"}</b> (${o.move_pct}%)<br>to ${n(o.target)}<br><small>confidence ${esc(o.confidence)}%</small></td><td>${n(o.low)} to ${n(o.high)}</td><td>${esc(o.reason)}</td></tr>`}).join("")+
-   `</table></div><h3>Indicators, last 90 trading days</h3><div class="charts">${charts(a.series)}</div>
-   <details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`).join("");
-}).catch(()=>info.textContent="New data is not ready. Run the workflow from the Actions tab.");
+function indicators(s){
+  const L=k=>s[k][s[k].length-1],p=[s.price,"var(--ink)"],r=L("rsi");
+  return `<details><summary>Four indicators (last 90 days)</summary><div class="grid">`+
+  line("Moving averages",L("sma20")>L("sma50")?"Uptrend":"Downtrend",[p,[s.sma20,"var(--a)"],[s.sma50,"var(--b)"]])+
+  line("Bollinger bands",L("price")>L("upper")?"Stretched high":L("price")<L("lower")?"Stretched low":"Normal",[p,[s.upper,"var(--a)"],[s.lower,"var(--b)"]])+
+  line("RSI",`${Math.round(r)}: ${r>70?"overbought":r<30?"oversold":"neutral"}`,[[s.rsi,"var(--a)"]])+
+  line("MACD",L("macd")>L("signal")?"Positive momentum":"Negative momentum",[[s.macd,"var(--a)"],[s.signal,"var(--b)"]])+`</div></details>`;
+}
+function asset(a,h){
+  const gold=!!a.price22,k=gold?.1:1,o=a.outlook[h],now=a.price*k,cur=a.name.includes("Nifty")?"":"₹";
+  const past=a.series.price.map(v=>v*k),cls=o.view==="down"?"down":o.view==="up"?"up":"";
+  const top=gold?`<h2>Gold price today</h2><div class="grid">${[["24 carat",a.price],["22 carat",a.price22]].map(([t,p])=>`<div class="card"><b>${t}</b><p class="big">₹${num(p/10)}</p>per 1 gram<br><small>₹${num(p)} per 10 grams</small></div>`).join("")}</div><p><small>Estimated from international price with import duty and GST. Jeweller rates differ; making charges are extra.</small></p>`
+   :`<h2>${esc(a.name)}</h2><p class="big">${cur}${num(a.price)}</p>`;
+  return `<article>${top}<p class="${cls}"><b>${h} estimate${gold?" (24K, 1 gram)":""}: ${o.view==="up"?"▲ up":o.view==="down"?"▼ down":"flat,"} ${cur}${num(Math.abs(o.change*k))} to ${cur}${num(o.target*k)}</b> <small>confidence ${esc(o.confidence)}%</small></p>`+
+   forecast(past,past.length-1,DAYS[h],o.target*k,o.low*k,o.high*k)+
+   `<small>Usual range: ${cur}${num(o.low*k)} to ${cur}${num(o.high*k)}</small><p>${esc(o.reason)}</p>`+indicators(a.series)+
+   `<details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`;
+}
+function stockView(h){
+  if(!stocks)return "Stock data is not ready. Run the workflow from the Actions tab.";
+  const x=stocks.horizons[h];
+  if(!x.rows)return "Run the workflow once to load the new stock data.";
+  const t=trend.value,rows=x.rows.filter(r=>t==="all"||(t==="up"?r.move>0:r.move<0));
+  if(t==="down")rows.reverse();
+  return `<p><b>${rows.length} stocks.</b> Indicator: ${x.indicator}. Right ${x.accuracy}% of the time on test data; guessing "up" every time was right ${x.always_up}%.</p><div class="grid">`+
+  rows.map(r=>{const at=m=>r.price*(1+m/100);return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`}).join("")+`</div>`;
+}
+function show(){
+  const h=period.value;
+  [...nav.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===tab));
+  trend.hidden=tab!=="Stocks";
+  if(tab==="Stocks")view.innerHTML=stockView(h);
+  else if(!data)view.textContent="Market data is not ready.";
+  else view.innerHTML=`<small>Updated ${new Date(data.updated).toLocaleString("en-IN")}. Dashed line is an estimate, not the path the price will take.</small>`+
+    data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("");
+}
+[...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;show()});
+period.onchange=trend.onchange=show;
+const load=f=>fetch(f,{cache:"no-store"}).then(r=>r.json()).catch(()=>null);
+Promise.all([load("data.json"),load("screener.json")]).then(([d,s])=>{data=d;stocks=s;show()});
 </script></body></html>
