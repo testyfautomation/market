@@ -19,6 +19,7 @@ svg{display:block;width:100%;height:auto;font:11px system-ui;fill:var(--mute)}
 <small style="color:#cdd4ee">Educational experiment. Not investment advice, not SEBI registered.</small>
 <nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button><button>Scorecard</button></nav></div></header>
 <main><div id="summary" class="grid"></div><p><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
+<select id="capSelect" aria-label="Stock group"></select>
 <select id="trend" aria-label="Trend"><option value="up">Uptrend stocks</option><option value="down">Downtrend stocks</option><option value="all">All stocks</option></select>
 <input id="stockSearch" type="search" placeholder="Search stock, e.g. TCS" aria-label="Search stock"></p>
 <div id="view">Loading…</div></main>
@@ -64,11 +65,12 @@ function asset(a,h){
 }
 function stockView(h){
   if(!stocks)return "Stock data is not ready. Run the workflow from the Actions tab.";
-  const x=stocks.horizons[h];
+  if(!stocks.groups)return "Run the workflow once to load the stock groups.";
+  const g=capSelect.value,x=stocks.groups[g].horizons[h];
   if(!x.rows)return "Run the workflow once to load the new stock data.";
   const q=stockSearch.value.trim().toUpperCase(),t=q?"all":trend.value,rows=x.rows.filter(r=>r.name.includes(q)&&(t==="all"||(t==="up"?r.move>0:r.move<0)));
   if(t==="down")rows.reverse();
-  return `<p><b>${rows.length} stocks.</b> Indicator: ${x.indicator}. Right ${x.accuracy}% of the time on test data; guessing "up" every time was right ${x.always_up}%.</p><div class="grid">`+
+  return (g.startsWith("Low")?`<p class="down"><b>High risk:</b> low-priced shares can swing sharply, be hard to sell and be targets of price manipulation.</p>`:"")+`<p><b>${rows.length} of ${x.rows.length} stocks.</b> Indicator: ${x.indicator}. Right ${x.accuracy}% of the time on test data; guessing "up" every time was right ${x.always_up}%.</p><div class="grid">`+
   rows.map(r=>{const at=m=>r.price*(1+m/100);return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`}).join("")+`</div>`;
 }
 function summaryView(h){
@@ -91,7 +93,7 @@ function scoreView(h){
 function show(){
   const h=period.value;
   [...nav.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===tab));
-  trend.hidden=stockSearch.hidden=tab!=="Stocks";
+  capSelect.hidden=trend.hidden=stockSearch.hidden=tab!=="Stocks";
   summary.innerHTML=summaryView(h);
   if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
@@ -100,7 +102,7 @@ function show(){
     data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("");
 }
 [...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;show()});
-period.onchange=trend.onchange=stockSearch.oninput=show;
+period.onchange=trend.onchange=capSelect.onchange=stockSearch.oninput=show;
 const load=f=>fetch(f,{cache:"no-store"}).then(r=>r.json()).catch(()=>null);
-Promise.all([load("data.json"),load("screener.json")]).then(([d,s])=>{data=d;stocks=s;show()});
+Promise.all([load("data.json"),load("screener.json")]).then(([d,s])=>{data=d;stocks=s;capSelect.innerHTML=Object.keys(s?.groups||{}).map(g=>`<option>${g}</option>`).join("");show()});
 </script></body></html>

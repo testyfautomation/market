@@ -1,7 +1,8 @@
-import json, datetime as dt
+import io, json, datetime as dt
+import requests
 import yfinance as yf, pandas as pd
 
-STOCKS = """ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL
+LARGE = """ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL
 BHARTIARTL CIPLA COALINDIA DRREDDY EICHERMOT ETERNAL GRASIM HCLTECH HDFCBANK HDFCLIFE HINDALCO
 HINDUNILVR ICICIBANK ITC INFY INDIGO JSWSTEEL JIOFIN KOTAKBANK LT M&M MARUTI MAXHEALTH NTPC NESTLEIND
 ONGC POWERGRID RELIANCE SBILIFE SHRIRAMFIN SBIN SUNPHARMA TCS TATACONSUM TMPV TATASTEEL TECHM TITAN
@@ -24,51 +25,85 @@ def signals(c):  # True means the indicator says "up"
         "12 month momentum": c > c.shift(252),
     }).iloc[252:]
 
-data = {}
-for s in STOCKS:
+def nifty(name):  # official index list
+    for base in ("https://www.niftyindices.com/IndexConstituent/", "https://nsearchives.nseindia.com/content/indices/"):
+        try:
+            r = requests.get(base + name + ".csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+            r.raise_for_status()
+            return list(pd.read_csv(io.StringIO(r.text))["Symbol"])
+        except Exception as e:
+            print(name, "list failed:", e)
+    return []
+
+def low_priced():  # under Rs 50, keeping the most traded
+    syms = [x + ".NS" for x in nifty("ind_niftytotalmarket_list")]
+    if not syms:
+        return []
+    d = yf.download(syms, period="1mo", progress=False)
+    price, value = d["Close"].ffill().iloc[-1], (d["Close"] * d["Volume"]).median()
+    return [x[:-3] for x in value[price < 50].sort_values(ascending=False).index[:50]]
+
+def load(symbols):
+    data = {}
+    for s in symbols:
+        try:
+            c = yf.Ticker(s + ".NS").history(period="10y")["Close"].dropna()
+            c.index = c.index.date
+            if len(c) > 600:  # skip stocks with too little history
+                data[s] = (c, signals(c))
+        except Exception as e:
+            print(s, "failed:", e)
+    return data
+
+GROUPS = {"Large cap": lambda: nifty("ind_nifty50list") or LARGE,
+          "Mid cap": lambda: nifty("ind_niftymidcap50list"),
+          "Small cap": lambda: nifty("ind_niftysmallcap50list"),
+          "Low price (under ₹50)": low_priced}
+out = {"updated": str(dt.date.today()), "groups": {}}
+
+for group, symbols in GROUPS.items():
     try:
-        c = yf.Ticker(s + ".NS").history(period="10y")["Close"].dropna()
-        c.index = c.index.date
-        if len(c) > 600:  # skip stocks with too little history
-            data[s] = (c, signals(c))
-    except Exception as e:
-        print(s, "failed:", e)
-if len(data) < 20:
-    raise SystemExit("Too few stocks downloaded")
-
-days = sorted(set().union(*[set(c.index) for c, _ in data.values()]))
-split = days[int(len(days) * 0.7)]  # choose on older data, test on newer data
-out = {"updated": str(dt.date.today()), "split": str(split), "horizons": {}}
-
-for label, n in HORIZONS.items():
-    frames = []
-    for c, sig in data.values():
-        f = sig.copy()
-        f["fwd"] = (c.shift(-n) / c - 1).reindex(f.index)
-        f["end"] = pd.Series(c.index, index=c.index).shift(-n).reindex(f.index)
-        frames.append(f.dropna())
-    pool = pd.concat(frames)
-    train, test = pool[pool["end"] < split], pool[pool.index >= split]
-    names = [k for k in pool.columns if k not in ("fwd", "end")]
-    accuracy = lambda f, k: float((f[k].astype(bool) == (f["fwd"] > 0)).mean() * 100)
-    best = max(names, key=lambda k: accuracy(train, k))
-    rows = []
-    for s, (c, sig) in data.items():
-        now = bool(sig[best].iloc[-1])
-        fwd = c.shift(-n) / c - 1
-        past = fwd.reindex(sig.index)[sig[best] == now].dropna()
-        if len(past) < 100:
+        data = load(symbols())
+        if len(data) < 10:
+            print(group, "skipped: only", len(data), "stocks")
             continue
-        rows.append({"name": s, "price": round(float(c.iloc[-1]), 2),
-                     "move": round(float(past.mean() * 100), 2),
-                     "rose": round(float((past > 0).mean() * 100)),
-                     "low": round(float(past.quantile(.2) * 100), 2),
-                     "high": round(float(past.quantile(.8) * 100), 2),
-                     "chart": [round(float(x), 1) for x in c.tail(250).iloc[::5]]})
-    rows.sort(key=lambda r: r["move"], reverse=True)
-    out["horizons"][label] = {
-        "indicator": best, "accuracy": round(accuracy(test, best), 1),
-        "always_up": round(float((test["fwd"] > 0).mean() * 100), 1),
-        "rows": rows, "top": rows[:10], "bottom": rows[10:][::-1][:10]}
+        days = sorted(set().union(*[set(c.index) for c, _ in data.values()]))
+        split = days[int(len(days) * 0.7)]  # choose on older data, test on newer data
+        horizons = {}
+        for label, n in HORIZONS.items():
+            frames = []
+            for c, sig in data.values():
+                f = sig.copy()
+                f["fwd"] = (c.shift(-n) / c - 1).reindex(f.index)
+                f["end"] = pd.Series(c.index, index=c.index).shift(-n).reindex(f.index)
+                frames.append(f.dropna())
+            pool = pd.concat(frames)
+            train, test = pool[pool["end"] < split], pool[pool.index >= split]
+            names = [k for k in pool.columns if k not in ("fwd", "end")]
+            accuracy = lambda f, k: float((f[k].astype(bool) == (f["fwd"] > 0)).mean() * 100)
+            best = max(names, key=lambda k: accuracy(train, k))
+            rows = []
+            for s, (c, sig) in data.items():
+                now = bool(sig[best].iloc[-1])
+                fwd = c.shift(-n) / c - 1
+                past = fwd.reindex(sig.index)[sig[best] == now].dropna()
+                if len(past) < 100:
+                    continue
+                rows.append({"name": s, "price": round(float(c.iloc[-1]), 2),
+                             "move": round(float(past.mean() * 100), 2),
+                             "rose": round(float((past > 0).mean() * 100)),
+                             "low": round(float(past.quantile(.2) * 100), 2),
+                             "high": round(float(past.quantile(.8) * 100), 2),
+                             "chart": [round(float(x), 1) for x in c.tail(250).iloc[::5]]})
+            rows.sort(key=lambda r: r["move"], reverse=True)
+            horizons[label] = {
+                "indicator": best, "accuracy": round(accuracy(test, best), 1),
+                "always_up": round(float((test["fwd"] > 0).mean() * 100), 1),
+                "rows": rows}
+        out["groups"][group] = {"split": str(split), "horizons": horizons}
+    except Exception as e:
+        print(group, "failed:", e)
 
+if not out["groups"]:
+    raise SystemExit("No stock data")
 json.dump(out, open("screener.json", "w"))
