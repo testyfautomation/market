@@ -89,7 +89,14 @@ for group, symbols in GROUPS.items():
                 past = fwd.reindex(sig.index)[sig[best] == now].dropna()
                 if len(past) < 100:
                     continue
-                rows.append({"name": s, "price": round(float(c.iloc[-1]), 2),
+                t = frames[list(data).index(s)]
+                t = t[t.index >= split]
+                if len(t):
+                    ours = round(float((t[best].astype(bool) == (t["fwd"] > 0)).mean() * 100))
+                    lazy = round(float((t["fwd"] > 0).mean() * 100))
+                else:
+                    ours = lazy = 0
+                rows.append({"n": len(t), "ours": ours, "lazy": lazy, "name": s, "price": round(float(c.iloc[-1]), 2),
                              "move": round(float(past.mean() * 100), 2),
                              "rose": round(float((past > 0).mean() * 100)),
                              "low": round(float(past.quantile(.2) * 100), 2),

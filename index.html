@@ -85,19 +85,32 @@ function summaryView(h){
 }
 function scoreView(h){
   if(!data.score)return "Run the workflow once to start the scorecard.";
-  const pct=(n,t)=>Math.round(n/t*100)+"%";
-  return `<article><h2>How often calls were right: ${h}</h2><table style="width:100%;text-align:left"><tr><th>Name</th><th>Checked</th><th>Our calls</th><th>Always "up"</th></tr>`+
-   Object.entries(data.score).map(([n,s])=>{const r=s[h];return `<tr><td>${esc(n)}</td><td>${r.total}</td><td>${r.total?pct(r.right,r.total):"waiting"}</td><td>${r.total?pct(r.up,r.total):"waiting"}</td></tr>`}).join("")+
-   `</table><p><small>A call is checked once its period has passed. Fewer than about 30 checks tells you very little.</small></p></article>`;
+  const pct=(n,t)=>t?Math.round(n/t*100):0;
+  return `<article><h2>How often calls were right: ${h}</h2><p><b>Our calls</b> come from news and indicators. <b>Always saying "up"</b> is not a person: it is a simple rule that guesses up every time, used for comparison. Our site is useful only if our calls stay clearly ahead.</p>`+
+    table("Checked",Object.entries(data.score).map(([n,s])=>{const r=s[h];return [n,r.total,pct(r.right,r.total),pct(r.up,r.total)]}))+
+    `<p><small>A call is checked once its period has passed. Fewer than 30 checks tells you very little.</small></p></article>`;
+}
+const verdict=(n,ours,lazy)=>n<30?"Too early":ours>lazy?"Better":ours<lazy?"Not better":"Same";
+function table(head,rows){
+  return `<div style="overflow-x:auto"><table style="width:100%;text-align:left"><tr><th>Name</th><th>${head}</th><th>Our calls right</th><th>Always saying "up" right</th><th>Result</th></tr>`+
+  rows.map(([name,n,ours,lazy])=>`<tr><td>${esc(name)}</td><td>${n}</td><td>${n?ours+"%":"waiting"}</td><td>${n?lazy+"%":"waiting"}</td><td>${verdict(n,ours,lazy)}</td></tr>`).join("")+`</table></div>`;
+}
+function stockScores(h){
+  const x=stocks?.groups?.[capSelect.value]?.horizons[h];
+  if(!x)return "";
+  const q=stockSearch.value.trim().toUpperCase(),rows=x.rows.filter(r=>r.name.includes(q)&&r.n!==undefined);
+  return `<article><h2>Stocks, tested on past prices: ${h}</h2><p><small>These are not live calls. The indicator was tried on older prices it had not been chosen from. The days overlap, especially for long periods.</small></p>`+
+    (rows.length?table("Days tested",rows.map(r=>[r.name,r.n,r.ours,r.lazy])):"Run the workflow once to load the stock scores.")+`</article>`;
 }
 function show(){
   const h=period.value;
   [...nav.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===tab));
-  capSelect.hidden=trend.hidden=stockSearch.hidden=tab!=="Stocks";
+  trend.hidden=tab!=="Stocks";
+  capSelect.hidden=stockSearch.hidden=tab!=="Stocks"&&tab!=="Scorecard";
   summary.innerHTML=summaryView(h);
   if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
-  else if(tab==="Scorecard")view.innerHTML=scoreView(h);
+  else if(tab==="Scorecard")view.innerHTML=scoreView(h)+stockScores(h);
   else view.innerHTML=`<small>Updated ${new Date(data.updated).toLocaleString("en-IN")}. Dashed line is an estimate, not the path the price will take.</small>`+
     data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("");
 }
