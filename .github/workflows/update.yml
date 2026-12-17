@@ -29,7 +29,7 @@ jobs:
           git add data.json history.json
           git commit -m "daily update" || echo "no change"
           git push
-          mkdir site && cp index.html data.json stocks.html site/
+          mkdir site && cp index.html data.json stocks.html intraday.html site/
           cp screener.json site/ || true
       - uses: actions/upload-pages-artifact@v5
         with: { path: site }
