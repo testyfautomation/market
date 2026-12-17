@@ -4,16 +4,18 @@
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
 <style>
-:root{color-scheme:light dark;--bg:#f6f3fc;--card:#ffffff;--ink:#1c1633;--mute:#6b6486;--line:#e7e1f5;--head:#150b38;--head2:#6d28d9;--gold:#e879f9;--up:#15803d;--down:#d1293f;--a:#6d28d9;--b:#d97706;--shadow:0 1px 2px rgba(40,20,90,.06),0 8px 24px rgba(40,20,90,.08)}
+:root{color-scheme:light dark;--bg:#f6f3fc;--card:#ffffff;--ink:#1c1633;--mute:#6b6486;--line:#e7e1f5;--head:#150b38;--head2:#6d28d9;--gold:#ff8f6b;--up:#15803d;--down:#d1293f;--a:#6d28d9;--b:#d97706;--shadow:0 1px 2px rgba(40,20,90,.06),0 8px 24px rgba(40,20,90,.08)}
 @media(prefers-color-scheme:dark){:root{--bg:#0e0a22;--card:#1a1438;--ink:#efeaff;--mute:#a79fc7;--line:#302760;--head:#0a0620;--head2:#5b21b6;--up:#5be0a0;--down:#ff8aa0;--a:#b79bff;--b:#ffb45c;--shadow:0 1px 2px rgba(0,0,0,.3),0 8px 24px rgba(0,0,0,.25)}}
 *{box-sizing:border-box}html{scroll-behavior:smooth}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif}
-header{background:radial-gradient(60% 120% at 10% 0%,#7c3aed 0%,transparent 60%),radial-gradient(50% 100% at 95% 10%,#db2777 0%,transparent 55%),linear-gradient(135deg,var(--head),#2a1065);color:#fff;padding:30px 16px 22px;position:relative;overflow:hidden;border-radius:0 0 28px 28px}
+header{background:radial-gradient(60% 120% at 10% 0%,#7c3aed 0%,transparent 60%),radial-gradient(50% 100% at 95% 10%,#f2674a 0%,transparent 55%),linear-gradient(135deg,var(--head),#2a1065);color:#fff;padding:30px 16px 22px;position:relative;overflow:hidden;border-radius:0 0 28px 28px}
 header>div,main{max-width:1040px;margin:auto}
-h1{margin:0 0 6px;font-size:clamp(1.6rem,4.5vw,2.4rem);font-weight:800;letter-spacing:-.03em;background:linear-gradient(90deg,#fff,#f5c6ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-h1::before{content:"";display:inline-block;width:.5em;height:.5em;border-radius:50%;background:var(--gold);margin-right:.4em;vertical-align:.08em;box-shadow:0 0 0 .2em rgba(232,121,249,.3),0 0 18px rgba(232,121,249,.8)}
+h1{margin:0 0 6px;font-size:clamp(1.6rem,4.5vw,2.4rem);font-weight:800;letter-spacing:-.03em;background:linear-gradient(90deg,#fff,#ffd9cc);-webkit-background-clip:text;background-clip:text;color:transparent}
+.brand{display:flex;align-items:center;gap:14px}.logo{width:56px;height:56px;flex:none;filter:drop-shadow(0 6px 14px rgba(0,0,0,.35))}
+.tag{margin:0;color:#eadfff;font-size:clamp(.9rem,2.2vw,1.05rem);max-width:680px}
+header small{display:block;margin-top:10px}
 header small{color:#e4d7ff}
-nav{display:inline-flex;gap:4px;margin-top:22px;padding:5px;max-width:100%;overflow-x:auto;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+nav{display:flex;width:fit-content;gap:4px;margin-top:18px;padding:5px;max-width:100%;overflow-x:auto;background:rgba(255,255,255,.12);border:1px solid rgba(255,255,255,.22);border-radius:999px;backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 nav button{font:600 .95rem Inter,system-ui,sans-serif;background:none;border:0;border-radius:999px;color:#efe6ff;padding:9px 20px;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}
 nav button:hover{background:rgba(255,255,255,.16)}
 nav button::before{display:inline-block;margin-right:.5em;font-size:1.1em;line-height:1}
@@ -24,7 +26,7 @@ nav button:nth-child(2){--c:#10b981;--t:#fff}
 nav button:nth-child(3)::before{content:"🌍"}
 nav button:nth-child(3){--c:#3b82f6;--t:#fff}
 nav button:nth-child(4)::before{content:"🏆"}
-nav button:nth-child(4){--c:#ec4899;--t:#fff}
+nav button:nth-child(4){--c:#e4572e;--t:#fff}
 nav button[aria-pressed=true]{background:var(--c);color:var(--t);box-shadow:0 2px 12px rgba(0,0,0,.3)}
 main{padding:20px 16px 48px}
 .controls{display:flex;flex-wrap:wrap;gap:8px;margin:16px 0 6px}
@@ -42,7 +44,8 @@ details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}summar
 table{border-collapse:collapse}th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}td,th{padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}
 footer{max-width:1040px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:.85rem}
 </style></head><body>
-<header><div><h1>Gold, stocks and market outlook</h1>
+<header><div><div class="brand"><svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Rising chart logo"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff8f6b"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lg)"/><polyline points="9,33 18,24 25,29 38,14" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="38" cy="14" r="4.5" fill="#ffd166"/></svg>
+<div><h1>Gold, stocks and market outlook</h1><p class="tag">Daily estimates for gold in rupees, Indian stocks and the market, built from news, global cues and price indicators.</p></div></div>
 <small>Educational experiment. Not investment advice, not SEBI registered.</small>
 <nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button><button>Scorecard</button></nav></div></header>
 <main><div id="summary" class="grid"></div><p class="controls"><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
