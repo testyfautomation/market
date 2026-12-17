@@ -43,18 +43,25 @@ def google(q):
     return news("https://news.google.com/rss/search?hl=en-IN&gl=IN&ceid=IN:en&q="
                 + urllib.parse.quote(q + " when:7d"), 10)
 
+MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]  # tried in order
+
 def ask(prompt):
-    for wait in (60, 180, None):
-        r = requests.post(
-            "https://generativelanguage.googleapis.com/v1beta/models/gemini-3.8-flash:generateContent",
-            headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
-            json={"contents": [{"parts": [{"text": prompt}]}],
-                  "generationConfig": {"responseMimeType": "application/json"}},
-            timeout=300)
-        if r.status_code not in (429, 503) or wait is None:
+    for model in MODELS:
+        for wait in (45, None):
+            r = requests.post(
+                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+                json={"contents": [{"parts": [{"text": prompt}]}],
+                      "generationConfig": {"responseMimeType": "application/json"}},
+                timeout=300)
+            if r.ok or r.status_code not in (429, 500, 503):
+                break
+            print(model, "busy or limited:", r.status_code)
+            if wait:
+                time.sleep(wait)
+        if r.ok:
             break
-        print("Gemini busy or limited, retrying in", wait, "seconds")
-        time.sleep(wait)
+        print(model, "failed, trying the next model" if model != MODELS[-1] else "failed")
     if not r.ok:
         print(r.text[:1500])
     r.raise_for_status()
