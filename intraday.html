@@ -19,6 +19,7 @@ button{cursor:pointer;background:var(--a);color:#fff;border:0}
 table{border-collapse:collapse;width:100%;font-size:.92rem}td,th{padding:7px 8px 7px 0;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}th{font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
 svg{display:block;width:100%;height:auto;font:10px Inter,sans-serif;fill:var(--mute)}details{margin-top:12px}summary{cursor:pointer;font-weight:600}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85rem;background:var(--line)}
+.x{float:right;background:none;color:var(--mute);border:1px solid var(--line);padding:2px 9px;font-size:.8rem}button:disabled{opacity:.4;cursor:default}
 </style></head><body>
 <header><div><h1>Intraday and F&amp;O readings</h1>
 <p>A learning page: it shows what common indicators read on 5 and 15 minute prices. No buy or sell advice, no targets.</p>
@@ -26,7 +27,10 @@ svg{display:block;width:100%;height:auto;font:10px Inter,sans-serif;fill:var(--m
 <main>
 <div id="setup"></div>
 <div class="controls"><select id="tf" aria-label="Timeframe"><option value="5m">5 minute</option><option value="15m">15 minute</option></select>
-<span id="status" class="mute">Loading…</span></div>
+<select id="mode" aria-label="Which stocks"><option value="watch">My watchlist</option><option value="nifty">Nifty 50 stocks</option></select>
+<span id="addbox" class="controls" style="margin:0"><input id="add" placeholder="Add a stock, e.g. TATASTEEL" maxlength="20"><button id="addbtn">Add</button></span>
+<span id="pager" class="controls" style="margin:0" hidden><button id="prev">← Previous</button><span id="pg" class="mute"></span><button id="next">Next →</button></span></div>
+<p id="status" class="mute" style="margin:4px 0">Loading…</p><p id="msg" class="down" style="margin:4px 0"></p>
 <div id="grid" class="grid"></div>
 <div class="card"><h2 style="margin-top:0">How to read this</h2>
 <ul><li><b>EMA 9 and 21:</b> two moving averages. When the fast one (9) is above the slow one (21), recent prices are higher than the average.</li>
@@ -70,7 +74,13 @@ function analyse(c,isIndex){
     day:prev.length?(px/prev.at(-1).c-1)*100:null,last:c.at(-1).t,series:today.length>5?today:c.slice(-60),
     ema9:ema(cl,9).slice(-today.length||-60),ema21:ema(cl,21).slice(-today.length||-60)}}
 //CALC-END
-const SYMS=[["Nifty 50","^NSEI",1],["Bank Nifty","^NSEBANK",1],["India VIX","^INDIAVIX",1],["Reliance","RELIANCE.NS"],["HDFC Bank","HDFCBANK.NS"],["ICICI Bank","ICICIBANK.NS"],["SBI","SBIN.NS"],["TCS","TCS.NS"],["Infosys","INFY.NS"]];
+const NIFTY50="ADANIENT ADANIPORTS APOLLOHOSP ASIANPAINT AXISBANK BAJAJ-AUTO BAJFINANCE BAJAJFINSV BEL BHARTIARTL CIPLA COALINDIA DRREDDY EICHERMOT ETERNAL GRASIM HCLTECH HDFCBANK HDFCLIFE HINDALCO HINDUNILVR ICICIBANK ITC INFY INDIGO JSWSTEEL JIOFIN KOTAKBANK LT M&M MARUTI MAXHEALTH NTPC NESTLEIND ONGC POWERGRID RELIANCE SBILIFE SHRIRAMFIN SBIN SUNPHARMA TCS TATACONSUM TMPV TATASTEEL TECHM TITAN TRENT ULTRACEMCO WIPRO".split(" ");
+const BASE=[["Nifty 50","^NSEI",1],["Bank Nifty","^NSEBANK",1],["India VIX","^INDIAVIX",1],["Reliance","RELIANCE.NS"],["HDFC Bank","HDFCBANK.NS"],["ICICI Bank","ICICIBANK.NS"],["SBI","SBIN.NS"],["TCS","TCS.NS"],["Infosys","INFY.NS"]];
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+let custom=[],page=0,run=0;try{custom=JSON.parse(localStorage.getItem("custom")||"[]").filter(x=>/^[A-Z0-9&^.\-]{1,20}$/.test(x))}catch(e){}
+const saveList=()=>{try{localStorage.setItem("custom",JSON.stringify(custom))}catch(e){}};
+const toSym=t=>{t=t.trim().toUpperCase().replace(/\s+/g,"");return /[.^]/.test(t)?t:t+".NS"};
+function current(){return $("mode").value==="watch"?[...BASE,...custom.map(x=>[x.replace(".NS",""),x,0,1])]:NIFTY50.slice(page*10,page*10+10).map(x=>[x,x+".NS"])}
 const $=id=>document.getElementById(id),f=(v,d=2)=>v==null?"n/a":Number(v).toLocaleString("en-IN",{maximumFractionDigits:d});
 let worker="";try{worker=localStorage.getItem("worker")||""}catch(e){}
 function setup(){
@@ -84,11 +94,12 @@ function chart(a){const s=a.series,all=[...s.map(x=>x.c),...a.ema9,...a.ema21],l
   const line=(d,col,w=1.4)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" points="${d.map((v,i)=>x(i)+","+y(v)).join(" ")}"/>`;
   const e9=a.ema9.slice(-s.length),e21=a.ema21.slice(-s.length);
   return `<svg viewBox="0 0 300 100" role="img" aria-label="Price with EMA 9 and 21">${line(s.map(z=>z.c),"var(--ink)",1.8)}${line(e9,"var(--a)")}${line(e21,"var(--b)")}${a.vw!==null&&a.vw>lo&&a.vw<hi?`<line x1="0" x2="300" y1="${y(a.vw)}" y2="${y(a.vw)}" stroke="var(--c)" stroke-dasharray="4"/>`:""}</svg><small><span style="color:var(--a)">■</span> EMA 9 &nbsp;<span style="color:var(--b)">■</span> EMA 21 ${a.vw!==null?'&nbsp;<span style="color:var(--c)">- -</span> VWAP':""}</small>`}
-function card(name,a,isIndex,vix){
-  if(vix)return `<div class="card"><b>${name}</b><p class="big">${f(a.px)}</p><p class="${a.day>0?"up":"down"}">${a.day==null?"":(a.day>0?"▲ ":"▼ ")+f(Math.abs(a.day))+"%"}</p><p><small>A higher VIX means the market expects bigger swings. It ${a.day>0?"rose":"fell"} compared with the previous day.</small></p></div>`;
+function card(name,a,isIndex,vix,rm){
+  const rb=rm?`<button class="x" data-s="${esc(rm)}" aria-label="Remove">Remove</button>`:"";name=esc(name);
+  if(vix)return `<div class="card">${rb}<b>${name}</b><p class="big">${f(a.px)}</p><p class="${a.day>0?"up":"down"}">${a.day==null?"":(a.day>0?"▲ ":"▼ ")+f(Math.abs(a.day))+"%"}</p><p><small>A higher VIX means the market expects bigger swings. It ${a.day>0?"rose":"fell"} compared with the previous day.</small></p></div>`;
   const word=a.n===a.total?"All readings point up":a.n===0?"All readings point down":a.n>a.total/2?"Mostly pointing up":a.n<a.total/2?"Mostly pointing down":"Mixed";
   const row=(k,v,t,cls="")=>`<tr><td>${k}</td><td>${v}</td><td class="${cls}">${t}</td></tr>`;
-  return `<div class="card"><b>${name}</b> <span class="badge">${word} (${a.n} of ${a.total})</span>
+  return `<div class="card">${rb}<b>${name}</b> <span class="badge">${word} (${a.n} of ${a.total})</span>
   <p class="big">${f(a.px)}</p><p class="${a.day>0?"up":"down"}">${a.day==null?"":(a.day>0?"▲ ":"▼ ")+f(Math.abs(a.day))+"% vs previous day"}</p>${chart(a)}
   <table><tr><th>Indicator</th><th>Value</th><th>Reading</th></tr>
   ${row("EMA 9 / 21",f(a.e9)+" / "+f(a.e21),a.e9>a.e21?"9 is above 21":"9 is below 21",a.e9>a.e21?"up":"down")}
@@ -98,10 +109,21 @@ function card(name,a,isIndex,vix){
   ${row("ATR 14",f(a.atr),"Usual swing per candle: "+f(a.atr/a.px*100,2)+"%")}
   ${a.volx!==null&&!isIndex?row("Volume",f(a.volx,1)+"x","Latest candle vs recent average"):""}</table></div>`}
 async function load(){
-  if(!worker)return;$("status").textContent="Loading…";let html="",ok=0,lastT=0;
-  await Promise.all(SYMS.map(async([n,s,idx],k)=>{try{const a=analyse(await get(s),!!idx);lastT=Math.max(lastT,a.last);ok++;SYMS[k].html=card(n,a,!!idx,s==="^INDIAVIX")}catch(e){SYMS[k].html=`<div class="card"><b>${n}</b><p class="mute">Could not load (${e.message}).</p></div>`}}));
-  $("grid").innerHTML=SYMS.map(x=>x.html).join("");
-  const age=(Date.now()/1000-lastT)/60;
-  $("status").textContent=ok?`Latest candle: ${new Date(lastT*1000).toLocaleString("en-IN")}. ${age>20?"The market looks closed or the data is delayed.":"Refreshes every minute."}`:"No data. Check the helper address."}
-$("tf").onchange=load;setup();load();setInterval(()=>{if(!document.hidden)load()},60000);
+  if(!worker)return;const my=++run,list=current();$("status").textContent="Loading…";
+  const res=await Promise.all(list.map(async([n,sym,idx,rm])=>{try{const a=analyse(await get(sym),!!idx);return{t:a.last,html:card(n,a,!!idx,sym==="^INDIAVIX",rm?sym:null)}}
+    catch(e){return{t:0,html:`<div class="card">${rm?`<button class="x" data-s="${esc(sym)}">Remove</button>`:""}<b>${esc(n)}</b><p class="mute">Could not load (${esc(e.message)}).</p></div>`}}}));
+  if(my!==run)return;
+  $("grid").innerHTML=res.map(x=>x.html).join("");const lastT=Math.max(...res.map(x=>x.t)),age=(Date.now()/1000-lastT)/60;
+  $("status").textContent=lastT?`Latest candle: ${new Date(lastT*1000).toLocaleString("en-IN")}. ${age>20?"The market looks closed or the data is delayed.":"Refreshes every minute."}`:"No data. Check the helper address."}
+function layout(){const n=$("mode").value==="nifty";$("addbox").hidden=n;$("pager").hidden=!n;$("pg").textContent=`Stocks ${page*10+1} to ${page*10+10} of 50`;$("prev").disabled=page===0;$("next").disabled=page>=4}
+async function addStock(){
+  const t=$("add").value.trim();$("msg").textContent="";if(!/^[A-Za-z0-9&.^-]{1,20}$/.test(t)){$("msg").textContent="Use the NSE symbol, for example TATASTEEL.";return}
+  const sym=toSym(t);if(BASE.some(x=>x[1]===sym)||custom.includes(sym)){$("msg").textContent="That stock is already on your list.";return}
+  try{analyse(await get(sym),false)}catch(e){$("msg").textContent=`Could not find ${t.toUpperCase()}. Check the NSE symbol.`;return}
+  custom.push(sym);saveList();$("add").value="";load()}
+$("tf").onchange=load;$("mode").onchange=()=>{page=0;$("msg").textContent="";layout();load()};
+$("prev").onclick=()=>{page--;layout();load()};$("next").onclick=()=>{page++;layout();load()};
+$("addbtn").onclick=addStock;$("add").onkeydown=e=>{if(e.key==="Enter")addStock()};
+$("grid").onclick=e=>{const b=e.target.closest("button[data-s]");if(b){custom=custom.filter(x=>x!==b.dataset.s);saveList();load()}};
+layout();setup();load();setInterval(()=>{if(!document.hidden)load()},60000);
 </script></body></html>
