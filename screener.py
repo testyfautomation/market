@@ -11,6 +11,7 @@ HORIZONS = {"1 day": 1, "7 days": 5, "1 month": 21, "3 months": 63, "1 year": 25
 
 def signals(c):  # True means the indicator says "up"
     avg = lambda n: c.rolling(n).mean()
+    ema = lambda n: c.ewm(span=n, adjust=False).mean()
     d = c.diff()
     gain = d.clip(lower=0).ewm(alpha=1/14, adjust=False).mean()
     loss = (-d.clip(upper=0)).ewm(alpha=1/14, adjust=False).mean()
@@ -18,6 +19,7 @@ def signals(c):  # True means the indicator says "up"
     return pd.DataFrame({
         "20/50 day average": avg(20) > avg(50),
         "50/200 day average": avg(50) > avg(200),
+        "EMA 20/50/200 stacked up": (c > ema(20)) & (ema(20) > ema(50)) & (ema(50) > ema(200)),
         "RSI reversal (below 50)": 100 - 100 / (1 + gain / loss) < 50,
         "Bollinger reversal (below middle)": c < avg(20),
         "MACD": macd > macd.ewm(span=9, adjust=False).mean(),
