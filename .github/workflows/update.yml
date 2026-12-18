@@ -1,9 +1,6 @@
 name: update
 on:
   workflow_dispatch:
-  schedule:
-    - cron: "17 1 * * 1-5"   # about 6:47 am IST
-    - cron: "43 2 * * 1-5"   # backup, about 8:13 am IST
 permissions:
   actions: read
   contents: write
