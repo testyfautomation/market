@@ -20,6 +20,7 @@ table{border-collapse:collapse;width:100%;font-size:.92rem}td,th{padding:7px 8px
 svg{display:block;width:100%;height:auto;font:10px Inter,sans-serif;fill:var(--mute)}details{margin-top:12px}summary{cursor:pointer;font-weight:600}
 .badge{display:inline-block;padding:2px 10px;border-radius:999px;font-weight:700;font-size:.85rem;background:var(--line)}
 .x{float:right;background:none;color:var(--mute);border:1px solid var(--line);padding:2px 9px;font-size:.8rem}button:disabled{opacity:.4;cursor:default}
+[hidden]{display:none!important}
 </style></head><body>
 <header><div><h1>Intraday and F&amp;O readings</h1>
 <p>A learning page: it shows what common indicators read on 5 and 15 minute prices. No buy or sell advice, no targets.</p>
@@ -82,7 +83,8 @@ const saveList=()=>{try{localStorage.setItem("custom",JSON.stringify(custom))}ca
 const toSym=t=>{t=t.trim().toUpperCase().replace(/\s+/g,"");return /[.^]/.test(t)?t:t+".NS"};
 function current(){return $("mode").value==="watch"?[...BASE,...custom.map(x=>[x.replace(".NS",""),x,0,1])]:NIFTY50.slice(page*10,page*10+10).map(x=>[x,x+".NS"])}
 const $=id=>document.getElementById(id),f=(v,d=2)=>v==null?"n/a":Number(v).toLocaleString("en-IN",{maximumFractionDigits:d});
-let worker="";try{worker=localStorage.getItem("worker")||""}catch(e){}
+const DEFAULT_WORKER="https://market-prices.karthib-electro.workers.dev";
+let worker=DEFAULT_WORKER;try{worker=localStorage.getItem("worker")||DEFAULT_WORKER}catch(e){}
 function setup(){
   $("setup").innerHTML=worker?"":`<div class="card"><h2 style="margin-top:0">One-time setup</h2><p>This page needs your free Cloudflare helper to fetch prices. Paste its address below (it ends in <b>.workers.dev</b>).</p><p class="controls"><input id="w" placeholder="https://yourname.workers.dev" style="min-width:260px"><button id="save">Save</button></p></div>`;
   if(!worker){$("save").onclick=()=>{worker=$("w").value.trim().replace(/\/$/,"");try{localStorage.setItem("worker",worker)}catch(e){}setup();load()}}}
