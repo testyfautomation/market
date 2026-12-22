@@ -43,16 +43,18 @@ svg{display:block;width:100%;height:auto;font:11px Inter,system-ui,sans-serif;fi
 details{border-top:1px solid var(--line);margin-top:14px;padding-top:10px}summary{cursor:pointer;font-weight:600}
 table{border-collapse:collapse}th{font-size:.78rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}td,th{padding:9px 10px 9px 0;border-bottom:1px solid var(--line)}
 footer{max-width:1040px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font-size:.85rem}
+.searchbar{margin:16px 0 4px}.searchbar input{width:100%;font-size:1rem;padding:13px 18px;border-radius:14px}
 </style></head><body>
 <header><div><div class="brand"><svg class="logo" viewBox="0 0 48 48" role="img" aria-label="Rising chart logo"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ff8f6b"/></linearGradient></defs><rect width="48" height="48" rx="14" fill="url(#lg)"/><polyline points="9,33 18,24 25,29 38,14" fill="none" stroke="#fff" stroke-width="3.5" stroke-linecap="round" stroke-linejoin="round"/><circle cx="38" cy="14" r="4.5" fill="#ffd166"/></svg>
 <div><h1>Gold, stocks and market outlook</h1><p class="tag">Daily estimates for gold in rupees, Indian stocks and the market, built from news, global cues and price indicators.</p>
 <p class="tag"><a href="intraday.html" style="color:#fff;font-weight:600">Try intraday and F&amp;O readings →</a></p></div></div>
 <small>Educational experiment. Not investment advice, not SEBI registered.</small>
 <nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button><button>Scorecard</button></nav></div></header>
-<main><div id="summary" class="grid"></div><p class="controls"><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
+<main><div id="summary" class="grid"></div>
+<div class="searchbar"><input id="stockSearch" type="search" placeholder="🔍 Search gold, Nifty, any stock or company, e.g. tata or bank" aria-label="Search the whole site"></div><p class="controls"><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
 <select id="capSelect" aria-label="Stock group"></select>
 <select id="trend" aria-label="Trend"><option value="up">Uptrend stocks</option><option value="down">Downtrend stocks</option><option value="all">All stocks</option></select>
-<input id="stockSearch" type="search" placeholder="Search stock, e.g. TCS" aria-label="Search stock"></p>
+</p>
 <div id="view">Loading…</div></main>
 <footer>Prices come from public sources and can be delayed or wrong. Predictions are estimates. Past results do not guarantee future results.</footer>
 <script>
@@ -95,7 +97,22 @@ function asset(a,h){
    `<small>Usual range: ${cur}${num(o.low*k)} to ${cur}${num(o.high*k)}</small><p>${esc(o.reason)}</p>`+indicators(a.series)+
    `<details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`;
 }
+function stockCard(r,h,group){
+  const at=m=>r.price*(1+m/100);
+  return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}${r.company?`<br><small>${esc(r.company)}${group?" · "+esc(group):""}</small>`:group?`<br><small>${esc(group)}</small>`:""}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`;
+}
+function searchRows(h){  // searches every group, by symbol or company name; names that start with the text come first
+  const q=stockSearch.value.trim().toUpperCase();
+  if(!q||!stocks?.groups)return null;
+  const seen=new Set(),out=[];
+  for(const [g,v] of Object.entries(stocks.groups))for(const r of v.horizons[h]?.rows||[]){
+    const co=(r.company||"").toUpperCase();
+    if((r.name.includes(q)||co.includes(q))&&!seen.has(r.name)){seen.add(r.name);out.push({...r,group:g,rank:r.name.startsWith(q)||co.startsWith(q)?0:1})}}
+  return out.sort((a,b)=>a.rank-b.rank||a.name.localeCompare(b.name));
+}
 function stockView(h){
+  const sr=searchRows(h);
+  if(sr)return sr.length?`<p><b>${sr.length} stocks match "${esc(stockSearch.value.trim())}"</b> in all groups. Names that start with it come first.</p><div class="grid">${sr.map(r=>stockCard(r,h,r.group)).join("")}</div>`:`<p>No stock matches "${esc(stockSearch.value.trim())}". Try a shorter part of the name.</p>`;
   if(!stocks)return "Stock data is not ready. Run the workflow from the Actions tab.";
   if(!stocks.groups)return "Run the workflow once to load the stock groups.";
   const g=capSelect.value,x=stocks.groups[g].horizons[h];
@@ -103,7 +120,7 @@ function stockView(h){
   const q=stockSearch.value.trim().toUpperCase(),t=q?"all":trend.value,rows=x.rows.filter(r=>r.name.includes(q)&&(t==="all"||(t==="up"?r.move>0:r.move<0)));
   if(t==="down")rows.reverse();
   return (g.startsWith("Low")?`<p class="down"><b>High risk:</b> low-priced shares can swing sharply, be hard to sell and be targets of price manipulation.</p>`:"")+`<p><b>${rows.length} of ${x.rows.length} stocks.</b> Indicator: ${x.indicator}. On past prices it would have been right ${x.accuracy}% of the time; saying "up" every day would have been right ${x.always_up}%.</p><div class="grid">`+
-  rows.map(r=>{const at=m=>r.price*(1+m/100);return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`}).join("")+`</div>`;
+  rows.map(r=>stockCard(r,h)).join("")+`</div>`;
 }
 function summaryView(h){
   if(!data)return "";
@@ -128,11 +145,11 @@ function table(head,rows,l1="Our calls right",l2='Always saying "up" right'){
   rows.map(([name,n,ours,lazy])=>`<tr><td>${esc(name)}</td><td>${n}</td><td>${n?ours+"%":"waiting"}</td><td>${n?lazy+"%":"waiting"}</td><td>${verdict(n,ours,lazy)}</td></tr>`).join("")+`</table></div>`;
 }
 function stockScores(h){
-  const x=stocks?.groups?.[capSelect.value]?.horizons[h];
+  const x=stocks?.groups?.[capSelect.value]?.horizons[h],sr=searchRows(h);
   if(!x)return "";
-  const q=stockSearch.value.trim().toUpperCase(),rows=x.rows.filter(r=>r.name.includes(q)&&r.n!==undefined);
+  const rows=sr||x.rows.filter(r=>r.n!==undefined);
   return `<article><h2>Stocks, replayed on past prices: ${h}</h2><p><small>Our site did not make these calls. The computer replayed old prices and checked what the indicator would have said on each day. These days were not used to choose the indicator, and they overlap, especially for long periods.</small></p>`+
-    (rows.length?table("Past days replayed",rows.map(r=>[r.name,r.n,r.ours,r.lazy]),"Indicator would have been right","\"Up\" every day would have been right"):"Run the workflow once to load the stock scores.")+`</article>`;
+    (rows.length?table("Past days replayed",rows.map(r=>[r.name+(r.company?" ("+r.company+")":""),r.n,r.ours,r.lazy]),"Indicator would have been right","\"Up\" every day would have been right"):"Run the workflow once to load the stock scores.")+`</article>`;
 }
 const GUIDE=[["Nifty 50 futures and options","VWAP, EMA 9/21, RSI 14, Supertrend","5 minutes","No"],
 ["Bank Nifty futures and options","VWAP, EMA 9/21, RSI 9/14, ATR","5 minutes","No"],
@@ -140,19 +157,27 @@ const GUIDE=[["Nifty 50 futures and options","VWAP, EMA 9/21, RSI 14, Supertrend
 ["Stock swing trading","EMA 20/50/200, RSI 14, MACD","Daily","Yes (EMA 20/50/200 is tested in Stocks)"]];
 const guide=()=>`<article><h2>Indicator guide</h2><p><small>A commonly quoted guide to what traders use. It is not proven to work. Check the Scorecard before trusting any indicator.</small></p><div style="overflow-x:auto"><table style="width:100%;text-align:left"><tr><th>Market</th><th>Indicators</th><th>Timeframe</th><th>Used on this site</th></tr>`+
   GUIDE.map(r=>`<tr>${r.map(c=>`<td>${c}</td>`).join("")}</tr>`).join("")+`</table></div><p><small>The first three need live prices every few minutes. This site updates once a day, so it uses daily indicators: moving averages, Bollinger bands, RSI and MACD.</small></p></article>`;
+function searchAll(h,q){  // one search for everything on the site
+  const k=q.toLowerCase(),hits=(data?.assets||[]).filter(a=>(a.name+(a.price22?" sona 24k 22k gold":"")).toLowerCase().includes(k)),sr=searchRows(h)||[];
+  if(!hits.length&&!sr.length)return `<p>Nothing matches "${esc(q)}". Try a shorter part of the name, such as "tata", "bank" or "gold".</p>`;
+  return `<p><b>Search results for "${esc(q)}"</b> <small>(${hits.length+sr.length} found. Click a tab to leave the search.)</small></p>`+
+    hits.map(a=>asset(a,h)).join("")+(sr.length?`<h2>Stocks (${sr.length})</h2><div class="grid">${sr.map(r=>stockCard(r,h,r.group)).join("")}</div>`:"");
+}
 function show(){
   const h=period.value;
-  [...nav.children].forEach(b=>b.setAttribute("aria-pressed",b.textContent===tab));
-  trend.hidden=tab!=="Stocks";
-  capSelect.hidden=stockSearch.hidden=tab!=="Stocks"&&tab!=="Scorecard";
+  const q=stockSearch.value.trim();
+  [...nav.children].forEach(b=>b.setAttribute("aria-pressed",!q&&b.textContent===tab));
+  trend.hidden=tab!=="Stocks"||!!q;
+  capSelect.hidden=(tab!=="Stocks"&&tab!=="Scorecard")||!!q;
   summary.innerHTML=summaryView(h);
+  if(q){view.innerHTML=searchAll(h,q);return}
   if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
-  else if(tab==="Scorecard")view.innerHTML=scoreView(h)+stockScores(h);
+  else if(tab==="Scorecard")view.innerHTML=stockSearch.value.trim()?stockScores(h)+scoreView(h):scoreView(h)+stockScores(h);
   else view.innerHTML=`<small>Updated ${new Date(data.updated).toLocaleString("en-IN")}. Dashed line is an estimate, not the path the price will take.</small>`+
     data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("")+(tab==="Market"?guide():"");
 }
-[...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;show()});
+[...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;stockSearch.value="";show()});
 period.onchange=trend.onchange=capSelect.onchange=stockSearch.oninput=show;
 const load=f=>fetch(f,{cache:"no-store"}).then(r=>r.json()).catch(()=>null);
 Promise.all([load("data.json"),load("screener.json")]).then(([d,s])=>{data=d;stocks=s;capSelect.innerHTML=Object.keys(s?.groups||{}).map(g=>`<option>${g}</option>`).join("");show()});
