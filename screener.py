@@ -115,4 +115,46 @@ for group, symbols in GROUPS.items():
 
 if not out["groups"]:
     raise SystemExit("No stock data")
+def strategies():
+    """Compare buy-and-hold, a 200 DMA rule and a golden cross on past prices (long only)."""
+    items = []
+    cutoff = dt.date.today() - dt.timedelta(days=3652)  # last 10 years
+    for name, symbol in [("Nifty 50", "^NSEI"), ("Bank Nifty", "^NSEBANK"), ("Reliance", "RELIANCE.NS"),
+                         ("HDFC Bank", "HDFCBANK.NS"), ("ICICI Bank", "ICICIBANK.NS"),
+                         ("SBI", "SBIN.NS"), ("TCS", "TCS.NS"), ("Infosys", "INFY.NS")]:
+        try:
+            c = yf.Ticker(symbol).history(period="max")["Close"].dropna()
+            c.index = c.index.date
+            if len(c) < 800:
+                continue
+            sma200, sma50 = c.rolling(200).mean(), c.rolling(50).mean()
+            ret = c.pct_change().fillna(0)
+            rules = {"Buy and hold": pd.Series(True, index=c.index),
+                     "200 DMA trend rule": c > sma200,
+                     "Golden cross (50/200)": sma50 > sma200}
+            result = {}
+            for rule, sig in rules.items():
+                pos = sig.shift(1, fill_value=False).astype(float)  # act on the next day
+                strat = ret * pos - pos.diff().abs().fillna(0) * 0.001  # 0.1% per switch
+                keep = [d > cutoff for d in strat.index]
+                strat, pos = strat[keep], pos[keep]
+                eq = (1 + strat).cumprod() * 100
+                years = (eq.index[-1] - eq.index[0]).days / 365.25
+                result[rule] = {"total": round(float(eq.iloc[-1] - 100), 1),
+                                "cagr": round(float((eq.iloc[-1] / 100) ** (1 / years) - 1) * 100, 1),
+                                "maxdd": round(float((eq / eq.cummax() - 1).min()) * 100, 1),
+                                "trades": int(((pos == 1) & (pos.shift(1, fill_value=0) == 0)).sum()),
+                                "invested": round(float(pos.mean()) * 100),
+                                "curve": [round(float(v), 1) for v in eq.iloc[::5]]}
+            gc = rules["Golden cross (50/200)"]
+            changed = gc[gc != gc.shift(1)].index[1:]
+            items.append({"name": name, "price": round(float(c.iloc[-1]), 2),
+                          "vs200": round(float((c.iloc[-1] / sma200.iloc[-1] - 1) * 100), 1),
+                          "golden": bool(gc.iloc[-1]), "since": str(changed[-1]) if len(changed) else "",
+                          "from": str(eq.index[0]), "rules": result})
+        except Exception as e:
+            print(name, "strategy failed:", e)
+    return items
+
+out["strategies"] = strategies()
 json.dump(out, open("screener.json", "w"))

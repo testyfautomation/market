@@ -33,6 +33,7 @@ svg{display:block;width:100%;height:auto;font:10px Inter,sans-serif;fill:var(--m
 <span id="pager" class="controls" style="margin:0" hidden><button id="prev">← Previous</button><span id="pg" class="mute"></span><button id="next">Next →</button></span></div>
 <p id="status" class="mute" style="margin:4px 0">Loading…</p><p id="msg" class="down" style="margin:4px 0"></p>
 <div id="grid" class="grid"></div>
+<div class="card"><h2 style="margin-top:0">F&amp;O trend strategies: 200 DMA, golden cross and buy-and-hold</h2><div id="stratbody" class="mute">Loading…</div></div>
 <div class="card"><h2 style="margin-top:0">How to read this</h2>
 <ul><li><b>EMA 9 and 21:</b> two moving averages. When the fast one (9) is above the slow one (21), recent prices are higher than the average.</li>
 <li><b>RSI 14:</b> above 70 is called overbought, below 30 oversold. These are zones, not predictions.</li>
@@ -127,5 +128,25 @@ $("tf").onchange=load;$("mode").onchange=()=>{page=0;$("msg").textContent="";lay
 $("prev").onclick=()=>{page--;layout();load()};$("next").onclick=()=>{page++;layout();load()};
 $("addbtn").onclick=addStock;$("add").onkeydown=e=>{if(e.key==="Enter")addStock()};
 $("grid").onclick=e=>{const b=e.target.closest("button[data-s]");if(b){custom=custom.filter(x=>x!==b.dataset.s);saveList();load()}};
-layout();setup();load();setInterval(()=>{if(!document.hidden)load()},60000);
+async function loadStrat(){
+  const box=$("stratbody");let d;try{d=(await(await fetch("screener.json",{cache:"no-store"})).json()).strategies}catch(e){}
+  if(!d||!d.length){box.textContent="Not ready yet. This fills in after the next daily update.";return}
+  const RULES={"Buy and hold":"Stay in the whole time.","200 DMA trend rule":"Stay in while the price closes above its 200-day average, otherwise stay in cash.","Golden cross (50/200)":"Stay in while the 50-day average is above the 200-day average, otherwise stay in cash."},
+    COL={"Buy and hold":"var(--ink)","200 DMA trend rule":"var(--a)","Golden cross (50/200)":"var(--b)"};
+  const day=x=>x?new Date(x).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"}):"";
+  box.innerHTML=`<p><small>Back-tested on the last 10 years of daily prices of the underlying, long only, with 0.1% cost each time it switches. Not real futures or options trading. See the notes below.</small></p>
+  <h3>Where each stands today</h3><div style="overflow-x:auto"><table><tr><th>Name</th><th>Price vs 200-day average</th><th>50-day vs 200-day</th></tr>`+
+  d.map(x=>`<tr><td>${esc(x.name)}</td><td class="${x.vs200>=0?"up":"down"}">${x.vs200>=0?"Above":"Below"} by ${f(Math.abs(x.vs200),1)}%</td><td class="${x.golden?"up":"down"}">${x.golden?"Golden cross state":"Death cross state"}${x.since?" since "+day(x.since):""}</td></tr>`).join("")+`</table></div>
+  <h3>Past results</h3><p class="controls"><select id="sinst">${d.map((x,i)=>`<option value="${i}">${esc(x.name)}</option>`).join("")}</select></p><div id="sres"></div>
+  <details><summary>Important notes</summary><ul><li>These are past results from a computer replay. They do not predict the future, and the best rule in one period can be the worst in the next.</li>
+  <li>Real futures expire every month and must be rolled over, which adds cost. Options lose value with time. Margin, lot sizes, taxes and bigger swings are not included.</li>
+  <li>The moving-average rules react late. They can leave after a fall has started and come back after a rise has started.</li>
+  <li>The buy-and-hold figure uses the underlying price, which you cannot hold directly in F&amp;O.</li></ul></details>`;
+  const show=()=>{const x=d[$("sinst").value],all=Object.values(x.rules).flatMap(r=>r.curve),lo=Math.min(...all),hi=Math.max(...all),
+    y=v=>110-(v-lo)/(hi-lo||1)*100,line=([n,r])=>`<polyline fill="none" stroke="${COL[n]}" stroke-width="1.8" points="${r.curve.map((v,i)=>i*300/(r.curve.length-1)+","+y(v)).join(" ")}"/>`;
+    $("sres").innerHTML=`<div style="overflow-x:auto"><table><tr><th>Rule</th><th>Yearly gain</th><th>Total gain</th><th>Worst fall</th><th>Times entered</th><th>Time invested</th></tr>`+
+    Object.entries(x.rules).map(([n,r])=>`<tr><td><span style="color:${COL[n]}">■</span> <b>${esc(n)}</b><br><small>${RULES[n]}</small></td><td class="${r.cagr>=0?"up":"down"}">${f(r.cagr,1)}%</td><td>${f(r.total,0)}%</td><td class="down">${f(r.maxdd,1)}%</td><td>${r.trades}</td><td>${r.invested}%</td></tr>`).join("")+
+    `</table></div><p><small>₹100 grown over the same period (from ${day(x.from)}):</small></p><svg viewBox="0 0 300 120" role="img" aria-label="Growth of 100 rupees under each rule">${Object.entries(x.rules).map(line).join("")}<text x="2" y="10">${f(hi,0)}</text><text x="2" y="118">${f(lo,0)}</text></svg>`};
+  $("sinst").onchange=show;show()}
+layout();setup();load();loadStrat();setInterval(()=>{if(!document.hidden)load()},60000);
 </script></body></html>
