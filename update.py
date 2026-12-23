@@ -43,11 +43,15 @@ def google(q):
     return news("https://news.google.com/rss/search?hl=en-IN&gl=IN&ceid=IN:en&q="
                 + urllib.parse.quote(q + " when:7d"), 10)
 
+START = time.time()
+BUDGET = 12 * 60  # stop trying the AI after 12 minutes
 MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]  # tried in order
 
 def ask_once(prompt):
     last = ""
     for model in MODELS:
+        if time.time() - START > BUDGET:
+            raise RuntimeError("time budget used")
         r = None
         for wait in (20, None):
             try:
@@ -86,7 +90,7 @@ def ask(prompt):
             return ask_once(prompt)
         except RuntimeError as e:
             print("Round", attempt + 1, "failed")
-            if attempt == 2:
+            if attempt == 2 or time.time() - START > BUDGET:
                 raise
             time.sleep(120)
 

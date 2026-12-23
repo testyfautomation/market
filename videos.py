@@ -4,6 +4,8 @@ import requests, feedparser
 
 CHANNELS = {"Arjun Pangu Market": "@ArjunPanguMarket", "Rupee Driver": "@RupeeDriver"}
 IDS = {}  # if auto-detection fails, add e.g. {"@RupeeDriver": "UCxxxxxxxxxxxxxxxxxxxxxx"}
+START = time.time()
+BUDGET = 15 * 60  # stop starting new work after 15 minutes
 MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"]
 MAX_NEW, MAX_AGE_DAYS, KEEP_DAYS = 1, 30, 30  # newest first; older days fill in over a few days  # keeps the free video allowance safe
 
@@ -36,12 +38,14 @@ def analyse(url):
             "generationConfig": {"responseMimeType": "application/json"}}
     last = ""
     for model in MODELS:
+        if time.time() - START > BUDGET:
+            raise RuntimeError("time budget used 503 Timeout")
         r = None
         for wait in (60, None):
             try:
                 r = requests.post(
                     f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                    headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=600)
+                    headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=420)
             except requests.exceptions.RequestException as e:
                 last = f"{model}: {type(e).__name__}"
                 print(last, "- trying the next model")
@@ -86,6 +90,8 @@ for name, handle in CHANNELS.items():
             if (now - when).days <= MAX_AGE_DAYS and vid not in done and failed.get(vid, 0) < 3:
                 fresh.append((vid, e.title, when))
         for vid, title, when in fresh[:MAX_NEW]:
+            if time.time() - START > BUDGET:
+                break
             try:
                 result = analyse(f"https://www.youtube.com/watch?v={vid}")
                 videos.append({"id": vid, "channel": name, "title": title, "published": when.isoformat(),
