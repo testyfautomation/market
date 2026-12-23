@@ -27,7 +27,7 @@ nav button:nth-child(3)::before{content:"🌍"}
 nav button:nth-child(3){--c:#3b82f6;--t:#fff}
 nav button:nth-child(4)::before{content:"🏆"}
 nav button:nth-child(4){--c:#e4572e;--t:#fff}
-nav button:nth-child(5)::before{content:"🎬"}
+nav button:nth-child(5)::before{content:"📝"}
 nav button:nth-child(5){--c:#8b5cf6;--t:#fff}
 nav button[aria-pressed=true]{background:var(--c);color:var(--t);box-shadow:0 2px 12px rgba(0,0,0,.3)}
 main{padding:20px 16px 48px}
@@ -52,7 +52,7 @@ footer{max-width:1040px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <div><h1>Gold, stocks and market outlook</h1><p class="tag">Daily estimates for gold in rupees, Indian stocks and the market, built from news, global cues and price indicators.</p>
 <p class="tag"><a href="intraday.html" style="color:#fff;font-weight:600">Try intraday and F&amp;O readings →</a></p></div></div>
 <small>Educational experiment. Not investment advice, not SEBI registered.</small>
-<nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button><button>Scorecard</button><button>Videos</button></nav></div></header>
+<nav id="nav"><button>Gold</button><button>Stocks</button><button>Market</button><button>Scorecard</button><button>Summary</button></nav></div></header>
 <main><div id="summary" class="grid"></div>
 <div class="searchbar"><input id="stockSearch" type="search" placeholder="🔍 Search gold, Nifty, any stock or company, e.g. tata or bank" aria-label="Search the whole site"></div><p class="controls"><select id="period" aria-label="Prediction period"><option>1 day</option><option>7 days</option><option selected>1 month</option><option>3 months</option><option>1 year</option></select>
 <select id="capSelect" aria-label="Stock group"></select>
@@ -174,7 +174,7 @@ function searchAll(h,q){  // one search for everything on the site
     hits.map(a=>asset(a,h)).join("")+(sr.length?`<h2>Stocks (${sr.length})</h2><div class="grid">${sr.map(r=>stockCard(r,h,r.group)).join("")}</div>`:"");
 }
 function videosView(){
-  if(!videoData)return "<p>Video summaries are not ready yet. They appear after the next update.</p>";
+  if(!videoData)return "<p>The daily summary is not ready yet. It appears after the next update.</p>";
   const vids=videoData.videos||[],when=x=>new Date(x).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric"});
   const lv=a=>a&&a.length?a.map(x=>esc(isNaN(x)?x:num(Number(x)))).join(", "):"not mentioned";
   const missing=(videoData.channels||[]).filter(c=>!c.found).map(c=>esc(c.name)).join(", ");
@@ -183,13 +183,13 @@ function videosView(){
   const list=a=>a&&a.length?`<ul>${a.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:"";
   return `<article><h2>Levels each channel mentioned</h2><div style="overflow-x:auto"><table style="width:100%;text-align:left"><tr><th>Channel (latest video)</th><th>Nifty support</th><th>Nifty resistance</th><th>Bank Nifty support</th><th>Bank Nifty resistance</th></tr>${rows}</table></div>
    <p><small>These are the levels the speakers talked about, picked out by AI, which can mishear numbers. They are their opinions, not ours. Check the video before relying on any number.</small></p>${missing?`<p class="down">Could not find: ${missing}.</p>`:""}</article>`+
-  (vids.length?vids.map(v=>{const a=v.analysis||{},id=/^[\w-]{11}$/.test(v.id)?v.id:"";
-    return `<article class="vid"><div>${id?`<a href="${esc(v.link)}" target="_blank" rel="noopener"><img src="https://i.ytimg.com/vi/${id}/mqdefault.jpg" alt="Video thumbnail" loading="lazy"></a>`:""}<p><small>${esc(v.channel)} · ${when(v.published)}</small><br><a href="${esc(v.link)}" target="_blank" rel="noopener">Watch the original video</a></p></div>
-    <div><h3 style="margin-top:0">${esc(v.title)}</h3><p><b>${esc(a.headline||"")}</b></p>${a.tamil_summary?`<p>${esc(a.tamil_summary)}</p>`:""}
-    ${list(a.key_points)}${a.stocks_in_news?.length?`<h4>Stocks in the news</h4><ul>${a.stocks_in_news.map(s=>`<li><b>${esc(s.name)}</b>: ${esc(s.note||"")}</li>`).join("")}</ul>`:""}
+  (vids.length?vids.map(v=>{const a=v.analysis||{};
+    return `<article><p style="margin:0"><small>${esc(v.channel)} · ${when(v.published)} · <a href="${esc(v.link)}" target="_blank" rel="noopener">source</a></small></p>
+    <h3 style="margin:4px 0 8px">${esc(a.headline||v.title)}</h3>${a.tamil_summary?`<p>${esc(a.tamil_summary)}</p>`:""}
+    ${a.key_points?.length?`<h4>Key points</h4>${list(a.key_points)}`:""}${a.stocks_in_news?.length?`<h4>Stocks in the news</h4><ul>${a.stocks_in_news.map(s=>`<li><b>${esc(s.name)}</b>: ${esc(s.note||"")}</li>`).join("")}</ul>`:""}
     ${a.market_news?.length?`<h4>Market news</h4>${list(a.market_news)}`:""}
-    ${(a.nifty?.comment||a.bank_nifty?.comment)?`<p><small>${esc([a.nifty?.comment,a.bank_nifty?.comment].filter(Boolean).join(" "))}</small></p>`:""}</div></article>`}).join(""):"<p>No video summaries yet. They appear after the next update.</p>")+
-  `<p><small>AI summaries of public videos, with links to the originals. The ideas and opinions belong to the channels. No buy or sell calls are shown. This is not investment advice.</small></p>`;
+    ${(a.nifty?.comment||a.bank_nifty?.comment)?`<p><small>${esc([a.nifty?.comment,a.bank_nifty?.comment].filter(Boolean).join(" "))}</small></p>`:""}</article>`}).join(""):"<p>No summaries yet. They appear after the next update.</p>")+
+  `<p><small>Written by AI from the channels' public daily videos, with a small source link. The ideas and opinions belong to the channels. No buy or sell calls are shown. This is not investment advice.</small></p>`;
 }
 function show(){
   const h=period.value;
@@ -199,7 +199,7 @@ function show(){
   capSelect.hidden=(tab!=="Stocks"&&tab!=="Scorecard")||!!q;
   summary.innerHTML=summaryView(h);
   if(q){view.innerHTML=searchAll(h,q);return}
-  if(tab==="Videos")view.innerHTML=videosView();
+  if(tab==="Summary")view.innerHTML=videosView();
   else if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
   else if(tab==="Scorecard")view.innerHTML=stockSearch.value.trim()?stockScores(h)+scoreView(h):scoreView(h)+stockScores(h);
