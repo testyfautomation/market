@@ -36,20 +36,32 @@ def analyse(url):
             "generationConfig": {"responseMimeType": "application/json"}}
     last = ""
     for model in MODELS:
+        r = None
         for wait in (60, None):
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=900)
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]}, json=body, timeout=600)
+            except requests.exceptions.RequestException as e:
+                last = f"{model}: {type(e).__name__}"
+                print(last, "- trying the next model")
+                r = None
+                break
             if r.ok or r.status_code not in (429, 500, 503):
                 break
             print(model, "busy or limited:", r.status_code)
             if wait:
                 time.sleep(wait)
-        if r.ok:
-            parts = r.json()["candidates"][0]["content"]["parts"]
-            return json.loads("".join(p.get("text", "") for p in parts))
-        last = r.text[:600]
-    raise RuntimeError(last)
+        if r is not None and r.ok:
+            try:
+                parts = r.json()["candidates"][0]["content"]["parts"]
+                return json.loads("".join(p.get("text", "") for p in parts))
+            except (ValueError, KeyError, IndexError) as e:
+                last = f"{model}: unreadable answer ({type(e).__name__})"
+                continue
+        if r is not None:
+            last = f"{model}: {r.status_code} {r.text[:400]}"
+    raise RuntimeError(last or "No answer from Gemini")
 
 now = dt.datetime.now(dt.timezone.utc)
 state = json.load(open("videos.json")) if os.path.exists("videos.json") else {}

@@ -46,27 +46,39 @@ def google(q):
 MODELS = ["gemini-3.8-flash", "gemini-3.6-flash", "gemini-3.5-flash-lite"]  # tried in order
 
 def ask(prompt):
+    last = ""
     for model in MODELS:
-        for wait in (45, None):
-            r = requests.post(
-                f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
-                headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
-                json={"contents": [{"parts": [{"text": prompt}]}],
-                      "generationConfig": {"responseMimeType": "application/json"}},
-                timeout=300)
+        r = None
+        for wait in (30, None):
+            try:
+                r = requests.post(
+                    f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent",
+                    headers={"x-goog-api-key": os.environ["GEMINI_API_KEY"]},
+                    json={"contents": [{"parts": [{"text": prompt}]}],
+                          "generationConfig": {"responseMimeType": "application/json"}},
+                    timeout=150)
+            except requests.exceptions.RequestException as e:  # slow or dropped connection
+                last = f"{model}: {type(e).__name__}"
+                print(last, "- trying the next model")
+                r = None
+                break
             if r.ok or r.status_code not in (429, 500, 503):
                 break
             print(model, "busy or limited:", r.status_code)
             if wait:
                 time.sleep(wait)
-        if r.ok:
-            break
-        print(model, "failed, trying the next model" if model != MODELS[-1] else "failed")
-    if not r.ok:
-        print(r.text[:1500])
-    r.raise_for_status()
-    parts = r.json()["candidates"][0]["content"]["parts"]
-    return json.loads("".join(p.get("text", "") for p in parts))
+        if r is not None and r.ok:
+            try:
+                parts = r.json()["candidates"][0]["content"]["parts"]
+                return json.loads("".join(p.get("text", "") for p in parts))
+            except (ValueError, KeyError, IndexError) as e:
+                last = f"{model}: unreadable answer ({type(e).__name__})"
+                print(last)
+                continue
+        if r is not None:
+            last = f"{model}: {r.status_code} {r.text[:400]}"
+            print(last)
+    raise RuntimeError(last or "No answer from Gemini")
 
 history = json.load(open("history.json")) if os.path.exists("history.json") else []
 today = dt.date.today()
