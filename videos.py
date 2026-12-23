@@ -5,7 +5,7 @@ import requests, feedparser
 CHANNELS = {"Arjun Pangu Market": "@ArjunPanguMarket", "Rupee Driver": "@RupeeDriver"}
 IDS = {}  # if auto-detection fails, add e.g. {"@RupeeDriver": "UCxxxxxxxxxxxxxxxxxxxxxx"}
 MODELS = ["gemini-3.8-flash", "gemini-3.7-flash", "gemini-3.6-flash"]
-MAX_NEW, MAX_AGE_DAYS, KEEP_DAYS = 2, 3, 30  # keeps the free video allowance safe
+MAX_NEW, MAX_AGE_DAYS, KEEP_DAYS = 1, 30, 30  # newest first; older days fill in over a few days  # keeps the free video allowance safe
 
 PROMPT = """You are summarising one Tamil stock market video for a learning website. Watch the video and reply with JSON only:
 {"headline": one English sentence,
