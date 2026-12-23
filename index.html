@@ -203,7 +203,7 @@ function show(){
   else if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
   else if(tab==="Scorecard")view.innerHTML=stockSearch.value.trim()?stockScores(h)+scoreView(h):scoreView(h)+stockScores(h);
-  else view.innerHTML=`<small>Predictions made on ${madeOn(data.updated)}. Prices as of the last market close. Dashed line is an estimate, not the path the price will take.</small>`+
+  else view.innerHTML=`<small>${data.ai===false?`<b class="down">The AI was busy, so these are indicator-only estimates with no news. </b>`:""}Predictions made on ${madeOn(data.updated)}. Prices as of the last market close. Dashed line is an estimate, not the path the price will take.</small>`+
     data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("")+(tab==="Market"?guide():"");
 }
 [...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;stockSearch.value="";show()});

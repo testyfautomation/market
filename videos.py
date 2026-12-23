@@ -92,7 +92,8 @@ for name, handle in CHANNELS.items():
                                "link": f"https://www.youtube.com/watch?v={vid}", "analysis": result})
                 print(name, "summarised:", title)
             except Exception as ex:
-                failed[vid] = failed.get(vid, 0) + 1
+                if not any(k in str(ex) for k in ("503", "429", "500", "Timeout", "ConnectionError")):
+                    failed[vid] = failed.get(vid, 0) + 1  # busy AI is not the video's fault: try again later
                 print(name, vid, "failed:", str(ex)[:300])
     except Exception as ex:
         print(name, "failed:", ex)
