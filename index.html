@@ -63,6 +63,13 @@ footer{max-width:1040px;margin:0 auto;padding:0 16px 40px;color:var(--mute);font
 <script>
 const DAYS={"1 day":1,"7 days":5,"1 month":21,"3 months":63,"1 year":252};
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const IST=19800000,PERIOD_DAYS={"1 day":1,"7 days":7,"1 month":30,"3 months":90,"1 year":365};
+const dFmt=t=>new Date(t+IST).toLocaleDateString("en-IN",{day:"numeric",month:"short",year:"numeric",timeZone:"UTC"});
+function byDate(h,made){  // the date an estimate is for, counted from when it was made
+  const t=new Date(made).getTime();if(isNaN(t))return "";
+  if(h==="1 day"){const w=new Date(t+IST).getUTCDay();return dFmt(t+(w===5?3:w===6?2:1)*864e5)}  // next weekday
+  return dFmt(t+PERIOD_DAYS[h]*864e5)}
+const madeOn=iso=>new Date(iso).toLocaleString("en-IN",{day:"numeric",month:"short",year:"numeric",hour:"numeric",minute:"2-digit",timeZone:"Asia/Kolkata"})+" IST";
 const num=v=>Math.round(v).toLocaleString("en-IN");
 let tab="Gold",data,stocks,videoData;
 // past prices as a solid line, then the estimate (dashed) inside its shaded range
@@ -95,14 +102,14 @@ function asset(a,h){
   const past=a.series.price.map(v=>v*k),cls=o.view==="down"?"down":o.view==="up"?"up":"";
   const top=gold?`<h2>Gold price today</h2><div class="grid">${[["24 carat",a.price],["22 carat",a.price22]].map(([t,p])=>`<div class="card"><b>${t}</b><p class="big">₹${num(p/10)}</p>per 1 gram<br><small>₹${num(p)} per 10 grams</small></div>`).join("")}</div><p><small>Estimated from international price with import duty and GST. Jeweller rates differ; making charges are extra.</small></p>`
    :`<h2>${esc(a.name)}</h2><p class="big">${cur}${num(a.price)}</p>`;
-  return `<article>${top}<p class="${cls}"><b>${h} estimate${gold?" (24K, 1 gram)":""}: ${o.view==="up"?"▲ up":o.view==="down"?"▼ down":"flat,"} ${cur}${num(Math.abs(o.change*k))} to ${cur}${num(o.target*k)}</b> <small>confidence ${esc(o.confidence)}%</small></p>`+
+  return `<article>${top}<p class="${cls}"><b>${h} estimate${gold?" (24K, 1 gram)":""}: ${o.view==="up"?"▲ up":o.view==="down"?"▼ down":"flat,"} ${cur}${num(Math.abs(o.change*k))} to ${cur}${num(o.target*k)} by ${byDate(h,data.updated)}</b> <small>confidence ${esc(o.confidence)}%</small></p>`+
    forecast(past,past.length-1,DAYS[h],o.target*k,o.low*k,o.high*k)+
    `<small>Usual range: ${cur}${num(o.low*k)} to ${cur}${num(o.high*k)}</small><p>${esc(o.reason)}</p>`+indicators(a.series)+
    `<details><summary>News used</summary><ul>${a.news.map(n=>`<li><a href="${esc(n.link)}" target="_blank" rel="noopener">${esc(n.title)}</a></li>`).join("")}</ul></details></article>`;
 }
 function stockCard(r,h,group){
   const at=m=>r.price*(1+m/100);
-  return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}${r.company?`<br><small>${esc(r.company)}${group?" · "+esc(group):""}</small>`:group?`<br><small>${esc(group)}</small>`:""}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`;
+  return `<div class="card"><b>${esc(r.name)}</b> ₹${num(r.price)}${r.company?`<br><small>${esc(r.company)}${group?" · "+esc(group):""}</small>`:group?`<br><small>${esc(group)}</small>`:""}<div class="${r.move<0?"down":"up"}"><b>${r.move<0?"▼":"▲"} ${Math.abs(r.move)}% to ₹${num(at(r.move))}</b> <small>by ${byDate(h,stocks.updated)}</small></div>${forecast(r.chart,250,DAYS[h],at(r.move),at(r.low),at(r.high))}<small>Likely range ₹${num(at(r.low))} to ₹${num(at(r.high))}</small></div>`;
 }
 function searchRows(h){  // searches every group, by symbol or company name; names that start with the text come first
   const q=stockSearch.value.trim().toUpperCase();
@@ -196,7 +203,7 @@ function show(){
   else if(tab==="Stocks")view.innerHTML=stockView(h);
   else if(!data)view.textContent="Market data is not ready.";
   else if(tab==="Scorecard")view.innerHTML=stockSearch.value.trim()?stockScores(h)+scoreView(h):scoreView(h)+stockScores(h);
-  else view.innerHTML=`<small>Updated ${new Date(data.updated).toLocaleString("en-IN")}. Dashed line is an estimate, not the path the price will take.</small>`+
+  else view.innerHTML=`<small>Predictions made on ${madeOn(data.updated)}. Prices as of the last market close. Dashed line is an estimate, not the path the price will take.</small>`+
     data.assets.filter(a=>!!a.price22===(tab==="Gold")).map(a=>asset(a,h)).join("")+(tab==="Market"?guide():"");
 }
 [...nav.children].forEach(b=>b.onclick=()=>{tab=b.textContent;stockSearch.value="";show()});
