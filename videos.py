@@ -2,7 +2,8 @@
 import json, os, re, time, datetime as dt
 import requests, feedparser
 
-CHANNELS = {"Arjun Pangu Market": "@ArjunPanguMarket", "Rupee Driver": "@RupeeDriver"}
+CHANNELS = {"Arjun Pangu Market": "@ArjunPanguMarket", "Rupee Driver": "@RupeeDriver",
+            "Option Tricky Trade": "@optiontrickytrade"}
 IDS = {}  # if auto-detection fails, add e.g. {"@RupeeDriver": "UCxxxxxxxxxxxxxxxxxxxxxx"}
 START = time.time()
 BUDGET = 15 * 60  # stop starting new work after 15 minutes
