@@ -193,7 +193,7 @@ function videosView(){
     return `<article><details ${i<3?"open":""}><summary style="font-size:1.1rem"><b>${label(vs[0].published)}</b> <small>· ${vs.length} ${vs.length>1?"summaries":"summary"}</small></summary>
       <div style="overflow-x:auto;margin-top:10px"><table style="width:100%;text-align:left"><tr><th>Levels mentioned</th><th>Nifty support</th><th>Nifty resistance</th><th>Bank Nifty support</th><th>Bank Nifty resistance</th></tr>${rows}</table></div>${cards}</details></article>`}).join("");
   return `<p><small>Daily summaries for the last 30 days, newest first. The latest three days are open; tap a date to open older ones.</small></p>`+
-   (missing?`<p class="down">Could not find: ${missing}.</p>`:"")+(sections||"<p>No summaries yet. They appear after the next update.</p>")+
+   (missing?`<p class="down">Could not find: ${missing}.</p>`:"")+(sections||`<p>No summaries yet. They appear after the next update.</p>${chans.length&&chans.every(c=>c.found)?`<p><small>Both channels were found. Videos seen: ${chans.map(c=>esc(c.name)+" "+(c.seen??"?")).join(", ")}.</small></p>`:""}`)+
    `<p><small>Written by AI from the channels' public daily videos, with a small source link. The AI can mishear numbers, so check the source before relying on a level. The ideas and opinions belong to the channels. No buy or sell calls are shown. This is not investment advice.</small></p>`;
 }
 function show(){

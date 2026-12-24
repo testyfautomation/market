@@ -67,14 +67,52 @@ def analyse(url):
             last = f"{model}: {r.status_code} {r.text[:400]}"
     raise RuntimeError(last or "No answer from Gemini")
 
+UA = {"User-Agent": "Mozilla/5.0", "Accept-Language": "en"}
+COOKIES = {"CONSENT": "YES+1", "SOCS": "CAI"}
 now = dt.datetime.now(dt.timezone.utc)
+
+def rss_entries(cid):
+    r = requests.get(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}", headers=UA, timeout=30)
+    print("  feed status", r.status_code, "size", len(r.text))
+    out = []
+    for e in feedparser.parse(r.text).entries:
+        vid = e.get("yt_videoid") or e.link.split("v=")[-1]
+        out.append((vid, e.title, dt.datetime(*e.published_parsed[:6], tzinfo=dt.timezone.utc)))
+    return out
+
+def ago(text):  # "2 days ago" -> a date
+    m = re.search(r"(\d+)\s+(minute|hour|day|week|month|year)", text or "")
+    if not m:
+        return None
+    n, unit = int(m.group(1)), m.group(2)
+    step = {"minute": dt.timedelta(minutes=n), "hour": dt.timedelta(hours=n), "day": dt.timedelta(days=n),
+            "week": dt.timedelta(weeks=n), "month": dt.timedelta(days=30 * n), "year": dt.timedelta(days=365 * n)}[unit]
+    return now - step
+
+def page_entries(handle):  # backup when the feed gives nothing
+    r = requests.get(f"https://www.youtube.com/{handle}/videos", headers=UA, cookies=COOKIES, timeout=30)
+    print("  page status", r.status_code, "size", len(r.text))
+    out, seen = [], set()
+    pattern = r'"videoRenderer":\{"videoId":"([\w-]{11})".*?"title":\{"runs":\[\{"text":"(.*?)"\}\].*?"publishedTimeText":\{"simpleText":"(.*?)"\}'
+    for m in re.finditer(pattern, r.text):
+        vid, title, when = m.group(1), m.group(2), ago(m.group(3))
+        if vid in seen or when is None:
+            continue
+        seen.add(vid)
+        try:
+            title = json.loads('"' + title + '"')
+        except ValueError:
+            pass
+        out.append((vid, title, when))
+    return out
+
 state = json.load(open("videos.json")) if os.path.exists("videos.json") else {}
 videos, failed = state.get("videos", []), state.get("failed", {})
 done = {v["id"] for v in videos}
 channels = []
 
 for name, handle in CHANNELS.items():
-    info = {"name": name, "handle": handle, "found": False}
+    info = {"name": name, "handle": handle, "found": False, "seen": 0, "source": "none"}
     channels.append(info)
     try:
         cid = channel_id(handle)
@@ -82,13 +120,24 @@ for name, handle in CHANNELS.items():
             print(name, "channel not found")
             continue
         info["found"] = True
-        entries = feedparser.parse(f"https://www.youtube.com/feeds/videos.xml?channel_id={cid}").entries
-        fresh = []
-        for e in entries:
-            vid = e.get("yt_videoid") or e.link.split("v=")[-1]
-            when = dt.datetime(*e.published_parsed[:6], tzinfo=dt.timezone.utc)
-            if (now - when).days <= MAX_AGE_DAYS and vid not in done and failed.get(vid, 0) < 3:
-                fresh.append((vid, e.title, when))
+        entries = []
+        try:
+            entries = rss_entries(cid)
+            info["source"] = "feed"
+        except Exception as ex:
+            print("  feed failed:", ex)
+        if not entries:
+            try:
+                entries = page_entries(handle)
+                info["source"] = "page"
+            except Exception as ex:
+                print("  page failed:", ex)
+        info["seen"] = len(entries)
+        print(name, "- videos seen:", len(entries), "via", info["source"])
+        fresh = [(vid, title, when) for vid, title, when in entries
+                 if (now - when).days <= MAX_AGE_DAYS and vid not in done and failed.get(vid, 0) < 3]
+        fresh.sort(key=lambda x: x[2], reverse=True)
+        print(name, "- new to summarise:", len(fresh))
         for vid, title, when in fresh[:MAX_NEW]:
             if time.time() - START > BUDGET:
                 break
