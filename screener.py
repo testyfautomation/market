@@ -27,12 +27,16 @@ def signals(c):  # True means the indicator says "up"
         "12 month momentum": c > c.shift(252),
     }).iloc[252:]
 
+NAMES = {}
+
 def nifty(name):  # official index list
     for base in ("https://www.niftyindices.com/IndexConstituent/", "https://nsearchives.nseindia.com/content/indices/"):
         try:
             r = requests.get(base + name + ".csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
             r.raise_for_status()
-            return list(pd.read_csv(io.StringIO(r.text))["Symbol"])
+            df = pd.read_csv(io.StringIO(r.text))
+            NAMES.update(dict(zip(df["Symbol"], df["Company Name"] if "Company Name" in df else df["Symbol"])))
+            return list(df["Symbol"])
         except Exception as e:
             print(name, "list failed:", e)
     return []
@@ -98,7 +102,7 @@ for group, symbols in GROUPS.items():
                     lazy = round(float((t["fwd"] > 0).mean() * 100))
                 else:
                     ours = lazy = 0
-                rows.append({"n": len(t), "ours": ours, "lazy": lazy, "name": s, "price": round(float(c.iloc[-1]), 2),
+                rows.append({"n": len(t), "ours": ours, "lazy": lazy, "name": s, "company": str(NAMES.get(s, "")), "price": round(float(c.iloc[-1]), 2),
                              "move": round(float(past.mean() * 100), 2),
                              "rose": round(float((past > 0).mean() * 100)),
                              "low": round(float(past.quantile(.2) * 100), 2),
@@ -156,5 +160,18 @@ def strategies():
             print(name, "strategy failed:", e)
     return items
 
+def nifty500():
+    """The Nifty 500 list (symbol, company, industry) for the live price board."""
+    for base in ("https://www.niftyindices.com/IndexConstituent/", "https://nsearchives.nseindia.com/content/indices/"):
+        try:
+            r = requests.get(base + "ind_nifty500list.csv", headers={"User-Agent": "Mozilla/5.0"}, timeout=30)
+            r.raise_for_status()
+            df = pd.read_csv(io.StringIO(r.text))
+            return [{"s": str(a), "n": str(b), "i": str(c)} for a, b, c in zip(df["Symbol"], df["Company Name"], df["Industry"])]
+        except Exception as e:
+            print("nifty500 list failed:", e)
+    return []
+
 out["strategies"] = strategies()
+out["nifty500"] = nifty500()
 json.dump(out, open("screener.json", "w"))

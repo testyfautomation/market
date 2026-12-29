@@ -1,0 +1,92 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live price board: Nifty 500</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap">
+<style>
+:root{color-scheme:light dark;--bg:#f6f3fc;--card:#fff;--ink:#1c1633;--mute:#6b6486;--line:#e7e1f5;--up:#15803d;--down:#d1293f;--a:#6d28d9;--shadow:0 1px 2px rgba(40,20,90,.06),0 8px 24px rgba(40,20,90,.08)}
+@media(prefers-color-scheme:dark){:root{--bg:#0e0a22;--card:#1a1438;--ink:#efeaff;--mute:#a79fc7;--line:#302760;--up:#5be0a0;--down:#ff8aa0;--a:#b79bff}}
+*{box-sizing:border-box}[hidden]{display:none!important}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif}
+header{background:radial-gradient(60% 120% at 10% 0%,#7c3aed,transparent 60%),radial-gradient(50% 100% at 95% 10%,#f2674a,transparent 55%),linear-gradient(135deg,#150b38,#2a1065);color:#fff;padding:26px 16px 22px;border-radius:0 0 28px 28px}
+header>div,main{max-width:1100px;margin:auto}h1{margin:0 0 6px;font-size:clamp(1.5rem,4vw,2.2rem);font-weight:800;letter-spacing:-.03em}
+header p{margin:4px 0;color:#eadfff}header a{color:#fff;font-weight:600}main{padding:18px 16px 48px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin:14px 0;box-shadow:var(--shadow);min-width:0}
+.grid{display:grid;gap:12px;grid-template-columns:repeat(auto-fit,minmax(200px,1fr))}.grid>.card{margin:0}
+.controls{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:10px 0}
+select,input,button{font:500 .95rem Inter,system-ui,sans-serif;padding:10px 14px;border-radius:10px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+input{flex:1;min-width:200px}button{cursor:pointer}button.on{background:var(--a);color:#fff;border-color:var(--a)}
+.up{color:var(--up)}.down{color:var(--down)}small,.mute{color:var(--mute)}
+.wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;font-size:.93rem;font-variant-numeric:tabular-nums}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}th:first-child,td:first-child{text-align:left}
+th{position:sticky;top:0;background:var(--card);font-size:.72rem;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);cursor:pointer;user-select:none}
+.bar{display:inline-block;width:70px;height:6px;border-radius:3px;background:var(--line);position:relative;vertical-align:middle}.bar i{position:absolute;top:-3px;width:3px;height:12px;border-radius:2px;background:var(--a)}
+.chip{display:inline-block;margin:2px 6px 2px 0;padding:2px 10px;border-radius:999px;background:var(--line);font-size:.85rem}
+</style></head><body>
+<header><div><h1>Live price board: Nifty 500</h1>
+<p>Prices for about 500 stocks, refreshed every few minutes while the market is open. Delayed and unofficial: for learning only.</p>
+<p><a href="./">← Back to the main page</a> · <a href="intraday.html">Intraday and F&amp;O readings</a></p></div></header>
+<main>
+<div class="grid" id="top"></div>
+<div class="controls"><input id="q" type="search" placeholder="🔍 Search symbol or company, e.g. tata or bank" aria-label="Search stocks">
+<select id="ind" aria-label="Industry"><option value="">All industries</option></select>
+<button data-f="all" class="on">All</button><button data-f="up">Gainers</button><button data-f="down">Losers</button><button id="re">Refresh now</button></div>
+<p id="status" class="mute" style="margin:4px 0">Loading…</p>
+<div class="card"><div class="wrap" style="max-height:70vh;overflow:auto"><table><thead><tr>
+<th data-k="s">Stock</th><th data-k="p">Price (₹)</th><th data-k="pct">Change %</th><th data-k="chg">Change (₹)</th><th data-k="l">Day low – high</th><th data-k="v">Volume</th><th data-k="pos">52-week position</th></tr></thead><tbody id="rows"></tbody></table></div>
+<p id="more" class="mute" hidden></p></div>
+<p><small>Prices come from Yahoo Finance through your own helper. They can be delayed by several minutes, missing or wrong, and are not an NSE data feed. NSE's website terms do not allow automated copying, so this page does not use it. Educational use only. Not investment advice.</small></p>
+</main>
+<script>
+const $=id=>document.getElementById(id),IST=19800000;
+const esc=x=>String(x).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
+const DEFAULT_WORKER="https://market-prices.karthib-electro.workers.dev";
+let worker=DEFAULT_WORKER;try{worker=localStorage.getItem("worker")||DEFAULT_WORKER}catch(e){}
+const fmt=(v,d=2)=>v==null||isNaN(v)?"–":Number(v).toLocaleString("en-IN",{minimumFractionDigits:d,maximumFractionDigits:d});
+const vol=v=>v==null?"–":v>=1e7?fmt(v/1e7)+" Cr":v>=1e5?fmt(v/1e5)+" L":fmt(v/1e3,1)+" K";
+let list=[],quotes={},filter="all",sortKey="pct",sortDir=-1,show=100,loadId=0;
+//CALC-START
+function derive(s,q){const pct=q.pc?(q.p/q.pc-1)*100:null,chg=q.pc?q.p-q.pc:null,pos=q.hi>q.lo?(q.p-q.lo)/(q.hi-q.lo):null;return{...s,...q,pct,chg,pos}}
+function visible(rows,{text,ind,f,key,dir}){
+  const t=text.trim().toLowerCase();
+  let r=rows.filter(x=>(!t||x.s.toLowerCase().includes(t)||(x.n||"").toLowerCase().includes(t))&&(!ind||x.i===ind)&&(f==="all"||(f==="up"?x.pct>0:x.pct<0)));
+  const get=x=>key==="s"?x.s:x[key];
+  r.sort((a,b)=>{const A=get(a),B=get(b);if(A==null)return 1;if(B==null)return -1;return(typeof A==="string"?A.localeCompare(B):A-B)*dir});
+  return r}
+function marketOpen(now=Date.now()){const d=new Date(now+IST),m=d.getUTCHours()*60+d.getUTCMinutes(),w=d.getUTCDay();return w>=1&&w<=5&&m>=555&&m<=950}
+//CALC-END
+function render(){
+  const rows=list.filter(s=>quotes[s.s]).map(s=>derive(s,quotes[s.s]));
+  const up=rows.filter(x=>x.pct>0).length,dn=rows.filter(x=>x.pct<0).length;
+  const best=[...rows].filter(x=>x.pct!=null).sort((a,b)=>b.pct-a.pct),chips=a=>a.slice(0,5).map(x=>`<span class="chip">${esc(x.s)} <b class="${x.pct<0?"down":"up"}">${fmt(x.pct)}%</b></span>`).join("");
+  $("top").innerHTML=`<div class="card"><small>Stocks loaded</small><p style="font-size:1.6rem;font-weight:800;margin:0">${rows.length} <small>of ${list.length}</small></p></div>
+   <div class="card"><small>Rising / falling</small><p style="font-size:1.6rem;font-weight:800;margin:0"><span class="up">${up}</span> / <span class="down">${dn}</span></p></div>
+   <div class="card"><small>Top gainers</small><div>${chips(best)}</div></div><div class="card"><small>Top losers</small><div>${chips(best.slice().reverse())}</div></div>`;
+  const r=visible(rows,{text:$("q").value,ind:$("ind").value,f:filter,key:sortKey,dir:sortDir});
+  $("rows").innerHTML=r.slice(0,show).map(x=>`<tr><td><b>${esc(x.s)}</b><br><small>${esc(x.n||"")}</small></td><td>${fmt(x.p)}</td><td class="${x.pct<0?"down":"up"}"><b>${x.pct==null?"–":(x.pct<0?"▼ ":"▲ ")+fmt(Math.abs(x.pct))+"%"}</b></td><td class="${x.chg<0?"down":"up"}">${x.chg==null?"–":(x.chg>0?"+":"")+fmt(x.chg)}</td><td>${fmt(x.l)} – ${fmt(x.h)}</td><td>${vol(x.v)}</td><td>${x.pos==null?"–":`<span class="bar" title="${fmt(x.lo)} to ${fmt(x.hi)}"><i style="left:calc(${Math.round(x.pos*100)}% - 1px)"></i></span>`}</td></tr>`).join("");
+  $("more").hidden=r.length<=show;$("more").innerHTML=`Showing ${show} of ${r.length}. <button id="showmore">Show more</button>`;
+  const sm=$("showmore");if(sm)sm.onclick=()=>{show+=100;render()}}
+async function refresh(){
+  const id=++loadId;$("status").textContent="Loading prices…";let ok=0;
+  const chunks=[];for(let i=0;i<list.length;i+=40)chunks.push(list.slice(i,i+40));
+  let next=0,latest=0;
+  async function run(){while(next<chunks.length&&id===loadId){const c=chunks[next++];
+    try{const r=await fetch(`${worker}/?b=${encodeURIComponent(c.map(x=>x.s+".NS").join(","))}`);if(!r.ok)throw 0;
+      for(const q of await r.json()){quotes[q.s.replace(/\.NS$/,"")]=q;ok++;latest=Math.max(latest,q.t||0)}}catch(e){}
+    if(id===loadId)render()}}
+  await Promise.all([run(),run(),run()]);
+  if(id!==loadId)return;
+  const open=marketOpen();
+  $("status").textContent=ok?`Prices as of ${latest?new Date(latest*1000).toLocaleString("en-IN"):"now"}. ${open?"Market is open; refreshes every 3 minutes.":"Market is closed; showing the last prices."}`:"No prices came back. Check that the helper is deployed with the latest code.";
+}
+async function init(){
+  try{const d=await(await fetch("screener.json",{cache:"no-store"})).json();
+    list=d.nifty500&&d.nifty500.length?d.nifty500:[...new Map(Object.values(d.groups||{}).flatMap(g=>(g.horizons["1 day"]?.rows||[]).map(r=>[r.name,{s:r.name,n:r.company||"",i:""}]))).values()]}catch(e){}
+  if(!list.length){$("status").textContent="The stock list is not ready yet. Run the daily update once.";return}
+  const inds=[...new Set(list.map(x=>x.i).filter(Boolean))].sort();$("ind").innerHTML='<option value="">All industries</option>'+inds.map(x=>`<option>${esc(x)}</option>`).join("");
+  $("q").oninput=()=>{show=100;render()};$("ind").onchange=()=>{show=100;render()};
+  document.querySelectorAll("button[data-f]").forEach(b=>b.onclick=()=>{filter=b.dataset.f;document.querySelectorAll("button[data-f]").forEach(x=>x.classList.toggle("on",x===b));show=100;render()});
+  document.querySelectorAll("th[data-k]").forEach(h=>h.onclick=()=>{const k=h.dataset.k;sortDir=sortKey===k?-sortDir:(k==="s"?1:-1);sortKey=k;render()});
+  $("re").onclick=refresh;await refresh();
+  setInterval(()=>{if(!document.hidden&&marketOpen())refresh()},180000)}
+if(typeof document!=="undefined"&&document.getElementById("rows"))init();
+</script></body></html>
